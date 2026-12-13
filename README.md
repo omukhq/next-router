@@ -1,103 +1,137 @@
 # omuk-next-router
 
-A progress bar, router events and typed search params for the Next.js App Router (Next 16.5 and later, React 19.2
-and later). One import for every router part of an app.
+A progress bar, router events and typed search params for the Next.js App Router. One import for every router part
+of an app.
+
+- **A progress bar** at the window's top on every page move. No setup beyond one component.
+- **Moves you can wait for.** `await router.push('/docs')` ends when the new page is on screen, and says how it
+  ended: `'complete'`, `'cancelled'` or `'timeout'`.
+- **Router events** (`routeChangeStart`, `routeChangeComplete`, `routeChangeError`), as the old Pages Router had them.
+- **Typed search params.** `useSearchParams(schema)` reads the address with any Standard Schema (Zod, Valibot,
+  ArkType). `parseSearchParams` uses the same rules on the server.
+- **`setParams`**: change the search part in place. Calls in a row add up.
+- **Next's typed routes** for `Link`, `push` and `replace`.
+- **A lint rule** that keeps Next's own `Link` and router hooks out of the app.
+
+Needs Next.js 16.5 or later (below 17) and React 19.2 or later.
+
+## Install
 
 ```sh
 bun add omuk-next-router
+# or: npm install omuk-next-router
 ```
 
 The package ships TypeScript source. Add it to `transpilePackages` in `next.config.ts`:
 
 ```ts
-const config: NextConfig = { transpilePackages: ['omuk-next-router'] };
+import type { NextConfig } from 'next';
+
+const config: NextConfig = {
+  transpilePackages: ['omuk-next-router'],
+  typedRoutes: true, // optional: Link, push and replace then take only the app's routes
+};
+
+export default config;
 ```
 
-## Use
+## Set up
+
+Put one `<ProgressBar />` in the root layout, **first in `<body>`, before the pages**:
+
+```tsx
+// app/layout.tsx
+import { ProgressBar } from 'omuk-next-router';
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <ProgressBar />
+        {children}
+      </body>
+    </html>
+  );
+}
+```
+
+It must come before `{children}`: React draws in tree order, so the bar notes the new path before a page reads the
+visit count (`perVisit`). One only: a second one gives a warning in development.
+
+Then import every router part from `omuk-next-router`, not from `next/link` or `next/navigation`:
 
 ```tsx
 import {
-  Link, ProgressBar, perVisit, useParams, usePathname, useRouter, useSearchParams,
+  Link, perVisit, useParams, usePathname, useRouter, useSearchParams,
 } from 'omuk-next-router';
+```
 
-// Root layout: one, first in <body>, before the pages.
-<body>
-  <ProgressBar />
-  {children}
-</body>
+`redirect`, `notFound` and the other server parts still come from `next/navigation`.
 
-<Link href={`/d/${doc.slug}`}>{doc.title}</Link>   // Next's typed routes
+## Quick look
+
+```tsx
+<Link href={`/d/${doc.slug}`}>{doc.title}</Link>
 
 const router = useRouter();
 const result = await router.push('/docs');      // 'complete' | 'cancelled' | 'timeout'
+if (result === 'complete') focusEditor();
+
 router.back('/new');                            // no move since the page loaded: opens '/new'
-router.setParams({ page: 2, q: null });         // null removes a key; calls in a row add up
+router.setParams({ page: 2, q: null });         // null removes a key
 
-useSearchParams();                              // { page: '2' }
-useSearchParams(MembersSearch);                 // { page: 2 }, by any Standard Schema (Zod, Valibot …)
-
-const visitLoad = perVisit<void>();             // a page's load, once for each visit
+const { page } = useSearchParams(MembersSearch); // typed by the schema
 ```
 
-## When a move is complete
+## Documents
 
-A move is complete when React commits the new page's first frame. With a `loading.tsx` or a `<Suspense>` boundary,
-that first frame is the skeleton.
-
-| Case | Bar | `push` gives |
-|---|---|---|
-| A move to a new path | Yes, until the new page is committed | `'complete'` |
-| A redirect, to another path or back to the same path | Ends when the move is complete | `'complete'` |
-| A move to the current address | No | `'complete'` at once |
-| Only the search part changes (`setParams`) | No | `'complete'` at once |
-| Back or Forward | No | (no promise) |
-| A new move starts first | Ends | `'cancelled'` |
-| No page in 15 s | Ends | `'timeout'` |
-
-`<ProgressBar />` must come before `{children}`: React draws in tree order, so it notes the new path before a page
-reads the visit count. After the pages, `perVisit` counts one step late.
-
-## Search params
-
-`useSearchParams(schema)` and `parseSearchParams(schema, searchParams)` (on the server) follow the same rules:
-
-1. A key that shows once gives a string, two or more times an array. An empty value is left out.
-2. A key that fails is left out, and the schema checks again (a default then applies).
-3. If it still fails, the value for `{}`. A schema must accept `{}`: in development, the hook checks it once.
-
-Define the schema outside the component. A schema that checks with a promise is refused.
-
-## Events
-
-For code outside React (analytics). A component reads `usePathname()` instead.
-
-```ts
-const stop = new AbortController();
-router.events.on('routeChangeComplete', (url, { searchOnly }) => track(url), { signal: stop.signal });
-```
-
-`routeChangeStart(url, { searchOnly })`, `routeChangeComplete(url, { searchOnly })`, `routeChangeError(error, url)`
-(`error.cancelled` or `error.timeout`). Events go out in a microtask, after React's commit.
+- [API reference](docs/api.md): every export, its options and its results.
+- [How it works](docs/how-it-works.md): when a move is complete, the Navigation API, the limits.
 
 ## The bar's look
 
+The bar is a `<progress>` fixed at the window's top: it never moves the page. A screen reader hears "Loading". With
+reduced motion, it does not slide. Two CSS custom properties change it:
+
 ```css
 :root {
-  --omuk-progress-bar-color: oklch(60% 0.2 260); /* default: --color-accent, then the text colour */
+  --omuk-progress-bar-color: oklch(60% 0.2 260); /* default: var(--color-accent), then the text colour */
   --omuk-progress-bar-height: 3px;               /* default: 2px */
 }
 ```
 
-## Lint rule
+`<ProgressBar />` puts its own small style in the page (React 19 hoists it once). No CSS import and no Tailwind.
 
-A Biome plugin refuses `next/link` and `useRouter`, `usePathname`, `useParams` and `useSearchParams` from
-`next/navigation`:
+## Lint rule (Biome)
+
+A Biome plugin refuses `next/link`, and `useRouter`, `usePathname`, `useParams` and `useSearchParams` from
+`next/navigation`, so nobody imports Next's own by mistake:
 
 ```json
-{ "plugins": ["./node_modules/omuk-next-router/biome/next-router.grit"] }
+{
+  "plugins": ["./node_modules/omuk-next-router/biome/next-router.grit"]
+}
 ```
+
+It is a plugin, not a `noRestrictedImports` preset: Biome does not merge one rule's options, so an app's own
+`noRestrictedImports` would drop a preset's.
 
 ## Browsers
 
-Every move works in every browser. The Navigation API (Baseline since January 2026) adds one case: a redirect back to
-the same path. Without it, that move ends by the 15 s timeout.
+Every move works in every browser. The [Navigation API](https://developer.mozilla.org/docs/Web/API/Navigation_API)
+(Baseline since January 2026) adds one case: a redirect back to the same path. Without it, that move ends by the 15 s
+timeout.
+
+## Development
+
+```sh
+bun install
+bun run check   # lint, types, tests
+```
+
+Release: set the version in `package.json`, move the changelog's notes under it, commit, then tag `v<version>` and
+push the tag. GitHub publishes it to npm (`.github/workflows/publish.yml`, npm Trusted Publishing).
+
+## License
+
+MIT
