@@ -109,21 +109,6 @@ export function Moves() {
       <button type="button" onClick={() => router.back('/')}>
         back, or / when this page came first
       </button>
-      <button
-        type="button"
-        onClick={() => {
-          router.events.on(
-            'routeChangeComplete',
-            () => setResult('once: complete fired'),
-            {
-              once: true,
-            },
-          );
-          void router.push('/slow');
-        }}
-      >
-        once listener, then push /slow
-      </button>
     </>
   );
 }
