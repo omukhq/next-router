@@ -1,0 +1,4 @@
+[test]
+# One DOM (happy-dom) for the whole run: scripts/test-dom.ts.
+root = "src"
+preload = ["./scripts/test-dom.ts"]

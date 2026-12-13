@@ -1,0 +1,30 @@
+// Refuses Next's own Link and router hooks, so an app imports them from
+// omuk-next-router, whose Link and useRouter show the progress bar and whose
+// useSearchParams gives an object. `redirect`, `notFound` and the other
+// parts of next/navigation stay allowed.
+//
+// A Biome plugin, not a noRestrictedImports preset: Biome does not merge one
+// rule's options, so an app's own noRestrictedImports would drop a preset's.
+//
+// biome.json: "plugins": ["./node_modules/omuk-next-router/biome/next-router.grit"]
+
+language js
+
+or {
+  `import $_ from "next/link"` as $import where {
+    register_diagnostic(
+      span=$import,
+      message="Import Link from omuk-next-router, not next/link: its Link shows the progress bar."
+    )
+  },
+  // Each named import, renamed ones too (`useParams as params`).
+  or { JsShorthandNamedImportSpecifier(), JsNamedImportSpecifier() } as $name where {
+    $name <: within JsImport() as $import,
+    $import <: contains `"next/navigation"`,
+    $name <: r"(?s)\s*(?:type\s+)?(?:useRouter|usePathname|useParams|useSearchParams)\b.*",
+    register_diagnostic(
+      span=$name,
+      message="Import this hook from omuk-next-router, not next/navigation."
+    )
+  }
+}

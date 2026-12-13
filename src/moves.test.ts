@@ -1,0 +1,256 @@
+// The moves' rules, with a fake window: when a move is complete, cancelled
+// or timed out; the redirect back to the same path; search-only moves with
+// and without the Navigation API; Back and Forward; the visit count; and
+// setParams's kept changes. A wrong rule here leaves the bar stuck, ends a
+// wait early, or loses a filter: nothing on screen says so.
+
+import { expect, test } from 'bun:test';
+import { createBar } from './bar';
+import { createEvents, type RouterEventName } from './events';
+import { createMoves, type Host, listen } from './moves';
+
+function setup(options: { navigation?: boolean; timeoutMs?: number } = {}) {
+  const url = new URL('https://app.test/a');
+  const popstate: Array<() => void> = [];
+  const navigation =
+    options.navigation === false ? undefined : new EventTarget();
+  const host: Host = {
+    location: {
+      get href() {
+        return url.href;
+      },
+      get pathname() {
+        return url.pathname;
+      },
+      get search() {
+        return url.search;
+      },
+    },
+    addEventListener(_type, listener) {
+      popstate.push(listener);
+    },
+    navigation,
+  };
+  const events = createEvents();
+  const bar = createBar();
+  const moves = createMoves(host, events, bar, options.timeoutMs);
+  listen(host, moves);
+  const log: string[] = [];
+  for (const name of [
+    'routeChangeStart',
+    'routeChangeComplete',
+    'routeChangeError',
+  ] satisfies RouterEventName[]) {
+    events.on(name, (first: unknown, second: unknown) => {
+      const where = new URL(String(typeof first === 'string' ? first : second));
+      log.push(`${name} ${where.pathname}${where.search}`);
+    });
+  }
+  /** Next writes the history (pushState): the address and the event. */
+  function write(href: string) {
+    const next = new URL(href, url);
+    url.href = next.href;
+    navigation?.dispatchEvent(new Event('currententrychange'));
+  }
+  /** Back or Forward. */
+  function traverse(href: string) {
+    const next = new URL(href, url);
+    if (navigation) {
+      const event = Object.assign(new Event('navigate'), {
+        navigationType: 'traverse',
+        destination: { url: next.href, sameDocument: true },
+      });
+      navigation.dispatchEvent(event);
+      url.href = next.href;
+      navigation.dispatchEvent(new Event('currententrychange'));
+    } else {
+      url.href = next.href;
+      for (const listener of popstate) listener();
+    }
+  }
+  return { moves, bar, log, write, traverse };
+}
+
+function tick() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+test('a move to a new path is complete when the page is committed', async () => {
+  const { moves, bar, log, write } = setup();
+  const done = moves.start('/b', () => {});
+  expect(bar.progress()).toBe(0.1);
+  write('/b');
+  moves.committed('/b');
+  expect(await done).toBe('complete');
+  await tick();
+  expect(log).toEqual(['routeChangeStart /b', 'routeChangeComplete /b']);
+  expect(bar.progress()).toBeNull();
+});
+
+test('a redirect to another path completes there', async () => {
+  const { moves, log, write } = setup();
+  const done = moves.start('/b', () => {});
+  write('/c');
+  moves.committed('/c');
+  expect(await done).toBe('complete');
+  await tick();
+  expect(log).toEqual(['routeChangeStart /b', 'routeChangeComplete /c']);
+});
+
+test('a redirect back to the same path completes at the history write', async () => {
+  const { moves, log, write } = setup();
+  const done = moves.start('/b', () => {});
+  // The server sends /b back to /a: the path stays, no Fragment changes.
+  write('/a');
+  expect(await done).toBe('complete');
+  await tick();
+  expect(log).toEqual(['routeChangeStart /b', 'routeChangeComplete /a']);
+});
+
+test('without the Navigation API, a new path still completes by the commit', async () => {
+  const { moves, write } = setup({ navigation: false });
+  const done = moves.start('/b', () => {});
+  write('/b');
+  moves.committed('/b');
+  expect(await done).toBe('complete');
+});
+
+test('a new move cancels the pending one', async () => {
+  const { moves, log, write } = setup();
+  const first = moves.start('/b', () => {});
+  const second = moves.start('/c', () => {});
+  expect(await first).toBe('cancelled');
+  write('/c');
+  moves.committed('/c');
+  expect(await second).toBe('complete');
+  await tick();
+  expect(log).toEqual([
+    'routeChangeStart /b',
+    'routeChangeError /b',
+    'routeChangeStart /c',
+    'routeChangeComplete /c',
+  ]);
+});
+
+test('a move with no page times out; its late page completes with no start', async () => {
+  const { moves, bar, log, write } = setup({ timeoutMs: 5 });
+  expect(await moves.start('/b', () => {})).toBe('timeout');
+  expect(bar.progress()).toBeNull();
+  write('/b');
+  moves.committed('/b');
+  await tick();
+  expect(log).toEqual([
+    'routeChangeStart /b',
+    'routeChangeError /b',
+    'routeChangeComplete /b',
+  ]);
+});
+
+test('a move to the current address is complete at once, with no bar and no event', async () => {
+  const { moves, bar, log } = setup();
+  let ran = false;
+  expect(
+    await moves.start('/a', () => {
+      ran = true;
+    }),
+  ).toBe('complete');
+  expect(ran).toBe(true);
+  expect(bar.progress()).toBeNull();
+  await tick();
+  expect(log).toEqual([]);
+});
+
+test('a search-only move is complete at once; its event waits for the history write', async () => {
+  const { moves, bar, log, write } = setup();
+  expect(await moves.start('/a?page=2', () => {})).toBe('complete');
+  expect(bar.progress()).toBeNull();
+  await tick();
+  expect(log).toEqual(['routeChangeStart /a?page=2']);
+  write('/a?page=2');
+  await tick();
+  expect(log).toEqual([
+    'routeChangeStart /a?page=2',
+    'routeChangeComplete /a?page=2',
+  ]);
+});
+
+test('without the Navigation API, a search-only move completes at the call, not by timeout', async () => {
+  const { moves, log } = setup({ navigation: false, timeoutMs: 5 });
+  expect(await moves.start('/a?page=2', () => {})).toBe('complete');
+  await tick();
+  expect(log).toEqual([
+    'routeChangeStart /a?page=2',
+    'routeChangeComplete /a?page=2',
+  ]);
+});
+
+for (const navigation of [true, false]) {
+  test(`Back to another path starts at once and completes at the commit (Navigation API: ${navigation})`, async () => {
+    const { moves, bar, log, traverse } = setup({ navigation });
+    traverse('/b');
+    await tick();
+    expect(log).toEqual(['routeChangeStart /b']);
+    expect(bar.progress()).toBeNull();
+    moves.committed('/b');
+    await tick();
+    expect(log).toEqual(['routeChangeStart /b', 'routeChangeComplete /b']);
+  });
+}
+
+test('a move that did not start here gives start and complete at its commit', async () => {
+  const { moves, log, write } = setup();
+  write('/b');
+  moves.committed('/b');
+  await tick();
+  expect(log).toEqual(['routeChangeStart /b', 'routeChangeComplete /b']);
+});
+
+test('a visit counts once for each new path; hasMoved after the first page', () => {
+  const { moves } = setup();
+  expect(moves.visit()).toBe(1);
+  expect(moves.hasMoved()).toBe(false);
+  moves.drawing('/a');
+  moves.drawing('/a');
+  expect(moves.visit()).toBe(1);
+  moves.drawing('/b');
+  moves.drawing('/b');
+  expect(moves.visit()).toBe(2);
+  expect(moves.hasMoved()).toBe(true);
+  moves.drawing('/a');
+  expect(moves.visit()).toBe(3);
+});
+
+test('two setParams in a row add up before Next writes the first', () => {
+  const { moves } = setup();
+  expect(moves.searchWith({ q: 'cat', page: 3 })).toBe('/a?q=cat&page=3');
+  // Not written yet: the second builds on the first.
+  expect(moves.searchWith({ page: null })).toBe('/a?q=cat');
+});
+
+test('the kept changes go at their history write and at a move to another path', () => {
+  const { moves, write } = setup();
+  moves.searchWith({ q: 'cat' });
+  write('/a?q=cat');
+  // Written: the next change reads the address.
+  write('/a?q=dog');
+  expect(moves.searchWith({ page: 2 })).toBe('/a?q=dog&page=2');
+  moves.searchWith({ size: 50 });
+  write('/b');
+  moves.committed('/b');
+  expect(moves.searchWith({ page: 2 })).toBe('/b?page=2');
+});
+
+test('setParams while a move to another path is pending gives nothing (the page is leaving)', () => {
+  const { moves } = setup();
+  void moves.start('/b', () => {});
+  expect(moves.searchWith({ page: 2 })).toBeNull();
+});
+
+test('a cancelled move leaves the visit count alone when its page never draws', async () => {
+  const { moves } = setup();
+  const first = moves.start('/b', () => {});
+  void moves.start('/c', () => {});
+  expect(await first).toBe('cancelled');
+  moves.drawing('/c');
+  expect(moves.visit()).toBe(2);
+});
