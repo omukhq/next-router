@@ -30,8 +30,9 @@
     "lint": "biome check",
     "format": "biome format --write",
     "check": "bun run lint && bun run typecheck && bun run test",
-    "example": "next dev example --port 4300",
-    "example:build": "next build example"
+    "site": "next dev site --port 4300",
+    "site:build": "next build site",
+    "site:start": "next start site --port 4300"
   },
   "peerDependencies": {
     "next": ">=16.5 <17",
@@ -43,6 +44,7 @@
     "@types/bun": "^1.4.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "marked": "^18.4.1",
     "next": "16.5.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",

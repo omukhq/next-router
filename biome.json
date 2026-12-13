@@ -7,8 +7,20 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!node_modules", "!biome/*.grit"]
+    "includes": ["**", "!node_modules", "!biome/*.grit", "!design"]
   },
+  "overrides": [
+    {
+      "includes": ["site/**/*.css"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDescendingSpecificity": "off"
+          }
+        }
+      }
+    }
+  ],
   "formatter": {
     "enabled": true,
     "indentStyle": "space",

@@ -5,7 +5,7 @@ of an app.
 
 - **A progress bar** at the window's top on every page move. One component in the root layout, nothing else.
 - **Moves you can wait for.** `await router.push('/cart')` ends when the new page is on screen, and says how it
-  ended: `'complete'`, `'cancelled'` or `'timeout'`.
+  ended: `'completed'`, `'cancelled'` or `'timedout'`.
 - **Router events** (`routeChangeStart`, `routeChangeComplete`, `routeChangeError`), as the old Pages Router had them,
   in a component or in plain code.
 - **Typed search params.** `useSearchParams(schema)` reads the address with any Standard Schema (Zod, Valibot,
@@ -102,8 +102,8 @@ export function Products({ products }: { products: Product[] }) {
 
   async function addToCart(product: Product) {
     await saveToCart(product);
-    // Ends when the cart page is on screen: 'complete' | 'cancelled' | 'timeout'
-    if ((await router.push('/cart')) === 'complete') showToast('Added to your cart');
+    // Ends when the cart page is on screen: 'completed' | 'cancelled' | 'timedout'
+    if ((await router.push('/cart')) === 'completed') showToast('Added to your cart');
   }
 
   return (
@@ -145,14 +145,14 @@ Events for one move: `Link`'s props, or the same names as options of `push` and 
   href="/checkout"
   onRouteChangeStart={() => setLeaving(true)}
   onRouteChangeComplete={(url) => analytics.page(url)}
-  onRouteChangeError={(error) => error.timeout && showToast('The page is slow. Try again.')}
+  onRouteChangeError={(error) => error.timedOut && showToast('The page is slow. Try again.')}
 >
   Checkout
 </Link>
 
 router.push('/orders', {
   onRouteChangeComplete: () => showToast('Order placed'),
-  onRouteChangeError: (error) => error.timeout && showToast('The page is slow. Try again.'),
+  onRouteChangeError: (error) => error.timedOut && showToast('The page is slow. Try again.'),
 });
 ```
 
@@ -162,6 +162,7 @@ More in the [API reference](docs/api.md#events).
 
 ## Documents
 
+- [The progress bar](docs/progress-bar.md): its colour, height, dark mode, Tailwind, your own class, when it shows.
 - [API reference](docs/api.md): every export, its options and its results.
 - [How it works](docs/how-it-works.md): when a move is complete, the Navigation API, the limits.
 
@@ -178,6 +179,7 @@ reduced motion, it does not slide. Two CSS custom properties change it:
 ```
 
 `<ProgressBar />` puts its own small style in the page (React 19 hoists it once). No CSS import and no Tailwind.
+[The progress bar](docs/progress-bar.md) has more: dark mode, Tailwind, your own class, and when it shows.
 
 ## Lint rule (Biome)
 
@@ -203,7 +205,9 @@ timeout.
 
 ```sh
 bun install
-bun run check   # lint, types, tests
+bun run check       # lint, types, tests
+bun run site        # the site on http://localhost:4300: demos, docs, test pages at /lab
+bun run site:build  # build it
 ```
 
 Release: set the version in `package.json`, move the changelog's notes under it, commit, then tag `v<version>` and
