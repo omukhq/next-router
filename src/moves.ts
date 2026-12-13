@@ -6,7 +6,7 @@
 // <ProgressBar /> draws an empty Fragment, new for each path, whose ref
 // calls `committed`. That works in every browser, after the page's DOM is
 // in place. The Navigation API adds one case the Fragment cannot see: a
-// redirect back to the same path (`/new` → `/` → `/new`), where Next writes
+// redirect back to the same path (`/cart` → `/` → `/cart`), where Next writes
 // the history but the path stays. It never calls `event.intercept()`, so
 // Next keeps control of its moves.
 

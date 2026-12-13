@@ -8,7 +8,7 @@ import { browserMoves } from './moves';
  * back to this one later) starts it again. Make it outside the component:
  *
  *   const visitLoad = perVisit<void>();
- *   use(visitLoad('account', () => openTrash()));
+ *   use(visitLoad('orders', () => loadOrders()));
  *
  * On the server, each call starts its load: the server keeps nothing
  * between requests.

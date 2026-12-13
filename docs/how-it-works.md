@@ -7,7 +7,7 @@ A move is complete when React commits the new page's first frame. Two signals te
 | Signal | Used for | Works in |
 |---|---|---|
 | An empty `Fragment` in `<ProgressBar />`, keyed by the path. React calls its ref when it commits a page with a new path, after the page's DOM is in place. | Every move to a new path, Back and Forward too | Every browser |
-| The Navigation API's `currententrychange` event | A redirect back to the same path (`/new` → `/` → `/new`): Next writes the history, but the path stays, so no new Fragment comes | Browsers with the Navigation API |
+| The Navigation API's `currententrychange` event | A redirect back to the same path (on `/cart`, a link to `/` that the server sends back to `/cart`): Next writes the history, but the path stays, so no new Fragment comes | Browsers with the Navigation API |
 
 - Next writes the history in an insertion effect, during the same commit. The Fragment's ref runs later in that
   commit, so a move to a new path is complete by the ref. A history write whose path did not change completes the

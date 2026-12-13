@@ -4,7 +4,7 @@ A progress bar, router events and typed search params for the Next.js App Router
 of an app.
 
 - **A progress bar** at the window's top on every page move. No setup beyond one component.
-- **Moves you can wait for.** `await router.push('/docs')` ends when the new page is on screen, and says how it
+- **Moves you can wait for.** `await router.push('/cart')` ends when the new page is on screen, and says how it
   ended: `'complete'`, `'cancelled'` or `'timeout'`.
 - **Router events** (`routeChangeStart`, `routeChangeComplete`, `routeChangeError`), as the old Pages Router had them.
 - **Typed search params.** `useSearchParams(schema)` reads the address with any Standard Schema (Zod, Valibot,
@@ -71,16 +71,22 @@ import {
 ## Quick look
 
 ```tsx
-<Link href={`/d/${doc.slug}`}>{doc.title}</Link>
+<Link href={`/products/${product.id}`}>{product.name}</Link>
 
 const router = useRouter();
-const result = await router.push('/docs');      // 'complete' | 'cancelled' | 'timeout'
-if (result === 'complete') focusEditor();
 
-router.back('/new');                            // no move since the page loaded: opens '/new'
-router.setParams({ page: 2, q: null });         // null removes a key
+// Ends when the page is on screen: 'complete' | 'cancelled' | 'timeout'
+const result = await router.push('/cart');
+if (result === 'complete') showToast('Added to your cart');
 
-const { page } = useSearchParams(MembersSearch); // typed by the schema
+// Back, or '/products' when this page came first
+router.back('/products');
+
+// Change the search part in place; null removes a key
+router.setParams({ page: 2, q: null });
+
+// Typed by the schema: page is a number
+const { page, sort } = useSearchParams(ProductSearch);
 ```
 
 ## Documents

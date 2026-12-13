@@ -46,8 +46,8 @@ fills, stays 200 ms, and fades in 200 ms.
 Next's `Link`, which starts the bar.
 
 ```tsx
-<Link href={`/d/${doc.slug}`}>{doc.title}</Link>
-<Link href="/docs" prefetch={false} replace scroll={false}>Help</Link>
+<Link href={`/products/${product.id}`}>{product.name}</Link>
+<Link href="/help" prefetch={false} replace scroll={false}>Help</Link>
 ```
 
 - `href` is Next's typed `Route` (with `typedRoutes: true`, only the app's routes pass).
@@ -67,8 +67,8 @@ const router = useRouter();
 ### `push(href, options?)` and `replace(href, options?)`
 
 ```ts
-const result = await router.push('/docs');
-const result = await router.replace('/sign-in', { refresh: true });
+const result = await router.push('/cart');
+const result = await router.replace('/account', { refresh: true });
 ```
 
 | Option | Type | What it does |
@@ -90,18 +90,18 @@ that first frame is the skeleton.
 ### `back(fallback)`
 
 ```ts
-router.back('/new');
+router.back('/products');
 ```
 
 Goes back if this tab moved since the page loaded. Else it opens `fallback`, so Back never leaves the app (for
-example, to the sign-in page the person came from).
+example, to the search engine or the sign-in page the person came from).
 
 ### `setParams(updates, options?)`
 
 ```ts
 router.setParams({ page: 2 });            // sets page
 router.setParams({ q: 'cat', page: null }); // sets q, removes page
-router.setParams({ tab: 'members' }, { push: true }); // a new history entry
+router.setParams({ tab: 'reviews' }, { push: true }); // a new history entry
 ```
 
 - A value sets the key (`string`, `number` or `boolean`, written as text). `null` removes it.
@@ -147,7 +147,7 @@ The search part as an object. Needs a `<Suspense>` above it on a prerendered rou
 
 ```ts
 const plain = useSearchParams();               // { page: '2', q: 'cat' }
-const typed = useSearchParams(MembersSearch);  // { page: 2, q: 'cat' }
+const typed = useSearchParams(ProductSearch);  // { page: 2, q: 'cat' }
 ```
 
 - **No schema:** each key gives its last value, as text. Empty values are left out.
@@ -164,8 +164,8 @@ const typed = useSearchParams(MembersSearch);  // { page: 2, q: 'cat' }
 The same rules on the server, so a server page and the browser get the same value.
 
 ```tsx
-export default async function Page({ searchParams }: PageProps<'/dashboard/members'>) {
-  const search = parseSearchParams(MembersSearch, await searchParams);
+export default async function Page({ searchParams }: PageProps<'/products'>) {
+  const search = parseSearchParams(ProductSearch, await searchParams);
   // …
 }
 ```
@@ -186,10 +186,10 @@ An example schema with Zod:
 ```ts
 import * as z from 'zod';
 
-export const MembersSearch = z.object({
+export const ProductSearch = z.object({
   page: z.coerce.number().int().positive().default(1),
   q: z.string().optional(),
-  role: z.enum(['owner', 'admin', 'member']).optional(),
+  sort: z.enum(['newest', 'price', 'rating']).default('newest'),
 });
 ```
 
@@ -200,8 +200,8 @@ A page's load that runs once for each visit, however often the page draws meanwh
 ```tsx
 const visitLoad = perVisit<void>(); // outside the component
 
-function Trash() {
-  use(visitLoad('account', () => openTrash()));
+function Orders() {
+  use(visitLoad('orders', () => loadOrders()));
   // …
 }
 ```
