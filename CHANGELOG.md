@@ -9,7 +9,7 @@
   `onRouteChangeComplete` and `onRouteChangeError` run for the link's own move.
 - `omuk-next-router/instrumentation`: `onRouterTransitionStart` for the app's `instrumentation-client.ts`. A page that
   redirects then completes on its target, and moves that Next starts by itself get the bar and the events.
-- `useRouter()`: `push`, `replace` (both give `'complete' | 'cancelled' | 'timeout'`), `back(fallback)`, `refresh`,
+- `useRouter()`: `push`, `replace` (both give `'completed' | 'cancelled' | 'timedout'`), `back(fallback)`, `refresh`,
   `prefetch`, `setParams` and `events` (`routeChangeStart`, `routeChangeComplete`, `routeChangeError`).
 - `useSearchParams(schema?)` and `parseSearchParams(schema, params)`: the search part as an object, typed by any
   Standard Schema.

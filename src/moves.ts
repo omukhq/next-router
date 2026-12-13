@@ -20,9 +20,9 @@ import {
 } from './events';
 
 /** How a move ended. A move's promise never fails. */
-export type MoveResult = 'complete' | 'cancelled' | 'timeout';
+export type MoveResult = 'completed' | 'cancelled' | 'timedout';
 
-/** A move with no page after this ends with 'timeout'. */
+/** A move with no page after this ends with 'timedout'. */
 export const MOVE_TIMEOUT_MS = 15_000;
 
 /** A change to the search part: a value sets the key, null removes it. */
@@ -110,11 +110,20 @@ export function createMoves(
 ) {
   const firstPath = host.location.pathname;
   let moved = false;
-  /** The path the pages draw now, and a count that moves on with each new one. */
-  let drawnPath = firstPath;
+  /**
+   * Visits: a number for each arrival at a path. While a move is pending,
+   * React draws both pages (the shown one on an urgent update, the coming one
+   * in the move's transition), so each of the two keeps its own number.
+   */
+  let visits = 1;
+  /** The visit of the page the pages draw now. */
   let visit = 1;
-  /** The path of the last page React committed. */
+  /** The path of the last page React committed, and its visit. */
   let committedPath = firstPath;
+  let committedVisit = 1;
+  /** The path React draws for a move that has not committed, and its visit. */
+  let comingPath: string | null = null;
+  let comingVisit = 0;
   let pending: Pending | null = null;
   /** A search-only move whose history write is still to come. */
   let searchMove: { url: string; on?: MoveHandlers } | null = null;
@@ -136,7 +145,7 @@ export function createMoves(
     clearTimeout(move.timer);
     if (move.bar) bar.finish();
     move.resolve(result);
-    if (result === 'complete') {
+    if (result === 'completed') {
       const url = host.location.href;
       const change = { searchOnly: false };
       events.emit('routeChangeComplete', url, change);
@@ -163,7 +172,7 @@ export function createMoves(
     if (!move || move.landed) return;
     move.landed = true;
     afterReactWork(() => {
-      if (pending === move && move.landed) settle('complete');
+      if (pending === move && move.landed) settle('completed');
     });
   }
 
@@ -197,7 +206,7 @@ export function createMoves(
 
   /** How a move that a new one replaces ends: its page may already be in. */
   function replaced() {
-    settle(pending?.landed ? 'complete' : 'cancelled');
+    settle(pending?.landed ? 'completed' : 'cancelled');
   }
 
   function wait(
@@ -213,7 +222,7 @@ export function createMoves(
         landed: false,
         on,
         timer: setTimeout(() => {
-          settle('timeout');
+          settle('timedout');
           late = true;
         }, timeoutMs),
       };
@@ -245,10 +254,12 @@ export function createMoves(
     late = false;
     askedFor = url;
     if (!options.fromParams) kept = null;
-    // The current address: nothing to wait for.
+    // The current address: nothing to wait for. A pending move ends here:
+    // Next drops it for this one.
     if (url === host.location.href) {
+      replaced();
       run();
-      return Promise.resolve('complete');
+      return Promise.resolve('completed');
     }
     replaced();
     const change = {
@@ -260,7 +271,7 @@ export function createMoves(
     if (change.searchOnly) {
       emitSearchComplete(url, options.on);
       run();
-      return Promise.resolve('complete');
+      return Promise.resolve('completed');
     }
     const done = wait(url, options.bar ?? true, options.on);
     run();
@@ -270,9 +281,15 @@ export function createMoves(
   /** Called as the pages draw `pathname`, before the pages under it. */
   function drawing(pathname: string) {
     if (pathname !== firstPath) moved = true;
-    if (pathname !== drawnPath) {
-      drawnPath = pathname;
-      visit += 1;
+    if (pathname === committedPath) {
+      visit = committedVisit;
+    } else if (pathname === comingPath) {
+      visit = comingVisit;
+    } else {
+      visits += 1;
+      comingPath = pathname;
+      comingVisit = visits;
+      visit = comingVisit;
     }
   }
 
@@ -280,6 +297,14 @@ export function createMoves(
   function committed(pathname: string) {
     if (pathname === committedPath) return;
     committedPath = pathname;
+    if (pathname === comingPath) {
+      committedVisit = comingVisit;
+    } else {
+      visits += 1;
+      committedVisit = visits;
+    }
+    comingPath = null;
+    visit = committedVisit;
     kept = null;
     if (pending) {
       land();
@@ -366,6 +391,13 @@ export function createMoves(
     hasMoved() {
       return moved;
     },
+    /** Whether a visit's page is on screen or still coming. */
+    isLive(visitNumber: number) {
+      return (
+        visitNumber === committedVisit ||
+        (comingPath !== null && visitNumber === comingVisit)
+      );
+    },
     visit() {
       return visit;
     },
@@ -420,7 +452,7 @@ export function startMove(
   const moves = browserMoves();
   if (!moves) {
     run();
-    return Promise.resolve('complete');
+    return Promise.resolve('completed');
   }
   return moves.start(href, run, options);
 }

@@ -11,9 +11,9 @@ export class RouteChangeError extends Error {
   /** A new move started first. */
   readonly cancelled: boolean;
   /** No page came in time (15 s). */
-  readonly timeout: boolean;
+  readonly timedOut: boolean;
 
-  constructor(reason: 'cancelled' | 'timeout', url: string) {
+  constructor(reason: 'cancelled' | 'timedout', url: string) {
     super(
       reason === 'cancelled'
         ? `The move to ${url} was cancelled: a new move started first.`
@@ -21,7 +21,7 @@ export class RouteChangeError extends Error {
     );
     this.name = 'RouteChangeError';
     this.cancelled = reason === 'cancelled';
-    this.timeout = reason === 'timeout';
+    this.timedOut = reason === 'timedout';
   }
 }
 

@@ -64,7 +64,7 @@ only, with the same arguments as the [router events](#events), just after the ro
   href="/checkout"
   onRouteChangeStart={() => setLeaving(true)}
   onRouteChangeComplete={(url) => analytics.page(url)}
-  onRouteChangeError={(error) => error.timeout && showToast('The page is slow. Try again.')}
+  onRouteChangeError={(error) => error.timedOut && showToast('The page is slow. Try again.')}
 >
   Checkout
 </Link>
@@ -96,7 +96,7 @@ const result = await router.replace('/account', { refresh: true });
 ```ts
 router.push('/orders', {
   onRouteChangeComplete: () => showToast('Order placed'),
-  onRouteChangeError: (error) => error.timeout && showToast('The page is slow. Try again.'),
+  onRouteChangeError: (error) => error.timedOut && showToast('The page is slow. Try again.'),
 });
 ```
 
@@ -104,9 +104,9 @@ The promise never fails. It gives the result:
 
 | Result | When |
 |---|---|
-| `'complete'` | The new page is committed, whatever its path (a redirect too). A move to the current address, or a move that changes only the search part, gives it at once. |
+| `'completed'` | The new page is committed, whatever its path (a redirect too). A move to the current address, or a move that changes only the search part, gives it at once. |
 | `'cancelled'` | A new move started first. |
-| `'timeout'` | No page in 15 s. |
+| `'timedout'` | No page in 15 s. |
 
 "Committed" means React put the new page's first frame on screen. With a `loading.tsx` or a `<Suspense>` boundary,
 that first frame is the skeleton.
@@ -135,7 +135,7 @@ router.setParams({ tab: 'reviews' }, { push: true }); // a new history entry
   written yet and builds on them.
 - While a move to another page is pending, it does nothing and gives `'cancelled'`: the page is leaving, and a new
   move would cancel the page move.
-- It gives `'complete'` at once otherwise.
+- It gives `'completed'` at once otherwise.
 
 ### `refresh()` and `prefetch(href)`
 
@@ -182,7 +182,8 @@ export function PageCount() {
 }
 ```
 
-The test app's toasts work this way (`example/app/router-log.ts`).
+The site's line and its test pages' toasts work this way (`site/components/trip-store.ts`,
+`site/app/lab/router-log.ts`).
 
 A listener added in a component's code (an effect, say) stays after the component goes: stop it with `{ signal }`.
 
@@ -201,7 +202,7 @@ Or `await router.push()`: it ends at the same moment.
 ```tsx
 <button
   onClick={async () => {
-    if ((await router.push('/orders')) === 'complete') showToast('Order placed');
+    if ((await router.push('/orders')) === 'completed') showToast('Order placed');
   }}
 >
   Place order
@@ -216,7 +217,7 @@ import { routerEvents } from 'omuk-next-router';
 
 routerEvents.on('routeChangeComplete', (url) => analytics.page(url));
 routerEvents.on('routeChangeError', (error, url) => {
-  if (error.timeout) log.warn(`Slow page: ${url}`);
+  if (error.timedOut) log.warn(`Slow page: ${url}`);
 });
 ```
 
@@ -226,11 +227,11 @@ To know only which page shows, a component reads `usePathname()`: it draws again
 |---|---|---|
 | `routeChangeStart` | `(url, { searchOnly })` | `push`, `replace`, `setParams`, a `Link` click, Back or Forward |
 | `routeChangeComplete` | `(url, { searchOnly })` | The move is complete |
-| `routeChangeError` | `(error, url)` | `error.cancelled` (a new move started) or `error.timeout` (15 s) |
+| `routeChangeError` | `(error, url)` | `error.cancelled` (a new move started) or `error.timedOut` (15 s) |
 
 - `url` is the full address. `searchOnly` is true when only the search part (or the `#` part) changed.
 - A server redirect: `push('/a')` that the server sends to `/b` gives start `/a` and complete `/b`.
-- A page slower than 15 s gives `routeChangeError` (timeout), then a late `routeChangeComplete` with no start.
+- A page slower than 15 s gives `routeChangeError` (`error.timedOut`), then a late `routeChangeComplete` with no start.
 - A move the package did not start (Next's own router, a server action's redirect) gives start and complete together,
   when its page is committed.
 - Events go out in a microtask, after React's commit: a handler never sees a page half drawn.
@@ -316,7 +317,7 @@ Next's own hooks, passed on unchanged, so every router part comes from one impor
 | Type | What it is |
 |---|---|
 | `Router` | What `useRouter()` gives. |
-| `MoveResult` | `'complete' \| 'cancelled' \| 'timeout'` |
+| `MoveResult` | `'completed' \| 'cancelled' \| 'timedout'` |
 | `MoveOptions` | `push` and `replace` options. |
 | `SetParamsOptions` | `setParams` options. |
 | `SearchUpdates` | `setParams` updates. |

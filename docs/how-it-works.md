@@ -19,7 +19,7 @@ A move is complete when React commits the new page's first frame. Two signals te
 - The same hook sees moves that Next starts without the package (its own `Link` or router, a server action's
   redirect): they get the bar and the events too.
 - The package never calls `event.intercept()`: Next keeps control of its own moves.
-- A move that changes only the search part has no new page to wait for: it gives `'complete'` at once. With the
+- A move that changes only the search part has no new page to wait for: it gives `'completed'` at once. With the
   Navigation API, its `routeChangeComplete` fires at its history write; without it, at the call.
 - Back and Forward start on the Navigation API's `navigate` event (`popstate` without it), and complete by the
   Fragment's ref.

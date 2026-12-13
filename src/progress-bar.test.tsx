@@ -52,7 +52,7 @@ test('a move is complete when React commits the new page, and the bar shows mean
   expect(document.querySelector('progress')).not.toBeNull();
   moveTo('/next');
   await draw(<ProgressBar />);
-  expect(await done).toBe('complete');
+  expect(await done).toBe('completed');
 });
 
 test('a page after the bar reads the new visit; perVisit loads once for each visit', async () => {

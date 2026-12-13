@@ -14,16 +14,19 @@ import { browserMoves } from './moves';
  * between requests.
  */
 export function perVisit<T>() {
-  const loads = new Map<string, Promise<T>>();
-  let loadsVisit = 0;
+  /** The loads of each visit still on screen or coming. */
+  const byVisit = new Map<number, Map<string, Promise<T>>>();
   return function load(key: string, start: () => Promise<T>): Promise<T> {
     const moves = browserMoves();
     if (!moves) return start();
-    const visit = moves.visit();
-    if (loadsVisit !== visit) {
-      loads.clear();
-      loadsVisit = visit;
+    // While a move is pending, React draws the shown page and the coming
+    // one in turn: each keeps its loads, so neither starts again.
+    for (const visit of byVisit.keys()) {
+      if (!moves.isLive(visit)) byVisit.delete(visit);
     }
+    const visit = moves.visit();
+    const loads = byVisit.get(visit) ?? new Map<string, Promise<T>>();
+    byVisit.set(visit, loads);
     const found = loads.get(key) ?? start();
     loads.set(key, found);
     return found;

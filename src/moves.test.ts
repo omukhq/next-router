@@ -93,7 +93,7 @@ test('a move to a new path is complete when the page is committed', async () => 
   expect(bar.progress()).toBe(0.1);
   write('/b');
   moves.committed('/b');
-  expect(await done).toBe('complete');
+  expect(await done).toBe('completed');
   await tick();
   expect(log).toEqual(['routeChangeStart /b', 'routeChangeComplete /b']);
   expect(bar.progress()).toBeNull();
@@ -104,7 +104,7 @@ test('a redirect to another path completes there', async () => {
   const done = moves.start('/b', () => {});
   write('/c');
   moves.committed('/c');
-  expect(await done).toBe('complete');
+  expect(await done).toBe('completed');
   await tick();
   expect(log).toEqual(['routeChangeStart /b', 'routeChangeComplete /c']);
 });
@@ -114,7 +114,7 @@ test('a redirect back to the same path completes at the history write', async ()
   const done = moves.start('/b', () => {});
   // The server sends /b back to /a: the path stays, no Fragment changes.
   write('/a');
-  expect(await done).toBe('complete');
+  expect(await done).toBe('completed');
   await tick();
   expect(log).toEqual(['routeChangeStart /b', 'routeChangeComplete /a']);
 });
@@ -132,7 +132,7 @@ test('a page that redirects commits its own address first; the move completes on
   redirect('/c');
   moves.committed('/c');
   await tick();
-  expect(result).toBe('complete');
+  expect(result).toBe('completed');
   expect(log).toEqual(['routeChangeStart /bounce', 'routeChangeComplete /c']);
 });
 
@@ -147,7 +147,7 @@ test('with the instrumentation hook, a redirect slower than the commit still com
   expect(bar.progress()).not.toBeNull();
   write('/products');
   moves.committed('/products');
-  expect(await done).toBe('complete');
+  expect(await done).toBe('completed');
   await tick();
   expect(log).toEqual([
     'routeChangeStart /old',
@@ -211,7 +211,7 @@ test('a new move just after a page committed: the first is complete, not cancell
   write('/b');
   moves.committed('/b');
   void moves.start('/c', () => {});
-  expect(await first).toBe('complete');
+  expect(await first).toBe('completed');
 });
 
 test('without the Navigation API, a new path still completes by the commit', async () => {
@@ -219,7 +219,7 @@ test('without the Navigation API, a new path still completes by the commit', asy
   const done = moves.start('/b', () => {});
   write('/b');
   moves.committed('/b');
-  expect(await done).toBe('complete');
+  expect(await done).toBe('completed');
 });
 
 test("a move's own handlers (Link's props) run for that move only, after the listeners", async () => {
@@ -267,7 +267,7 @@ test('a new move cancels the pending one', async () => {
   expect(await first).toBe('cancelled');
   write('/c');
   moves.committed('/c');
-  expect(await second).toBe('complete');
+  expect(await second).toBe('completed');
   await tick();
   expect(log).toEqual([
     'routeChangeStart /b',
@@ -277,9 +277,18 @@ test('a new move cancels the pending one', async () => {
   ]);
 });
 
+test('a move back to the current address cancels the pending one', async () => {
+  const { moves, log } = setup();
+  const first = moves.start('/b', () => {});
+  expect(await moves.start('/a', () => {})).toBe('completed');
+  expect(await first).toBe('cancelled');
+  await tick();
+  expect(log).toEqual(['routeChangeStart /b', 'routeChangeError /b']);
+});
+
 test('a move with no page times out; its late page completes with no start', async () => {
   const { moves, bar, log, write } = setup({ timeoutMs: 5 });
-  expect(await moves.start('/b', () => {})).toBe('timeout');
+  expect(await moves.start('/b', () => {})).toBe('timedout');
   expect(bar.progress()).toBeNull();
   write('/b');
   moves.committed('/b');
@@ -298,7 +307,7 @@ test('a move to the current address is complete at once, with no bar and no even
     await moves.start('/a', () => {
       ran = true;
     }),
-  ).toBe('complete');
+  ).toBe('completed');
   expect(ran).toBe(true);
   expect(bar.progress()).toBeNull();
   await tick();
@@ -307,7 +316,7 @@ test('a move to the current address is complete at once, with no bar and no even
 
 test('a search-only move is complete at once; its event waits for the history write', async () => {
   const { moves, bar, log, write } = setup();
-  expect(await moves.start('/a?page=2', () => {})).toBe('complete');
+  expect(await moves.start('/a?page=2', () => {})).toBe('completed');
   expect(bar.progress()).toBeNull();
   await tick();
   expect(log).toEqual(['routeChangeStart /a?page=2']);
@@ -321,7 +330,7 @@ test('a search-only move is complete at once; its event waits for the history wr
 
 test('without the Navigation API, a search-only move completes at the call, not by timeout', async () => {
   const { moves, log } = setup({ navigation: false, timeoutMs: 5 });
-  expect(await moves.start('/a?page=2', () => {})).toBe('complete');
+  expect(await moves.start('/a?page=2', () => {})).toBe('completed');
   await tick();
   expect(log).toEqual([
     'routeChangeStart /a?page=2',
@@ -361,8 +370,26 @@ test('a visit counts once for each new path; hasMoved after the first page', () 
   moves.drawing('/b');
   expect(moves.visit()).toBe(2);
   expect(moves.hasMoved()).toBe(true);
+  moves.committed('/b');
   moves.drawing('/a');
   expect(moves.visit()).toBe(3);
+});
+
+test('while a move is pending, the shown page and the coming one keep their visits', () => {
+  const { moves } = setup();
+  void moves.start('/b', () => {});
+  // The transition draws /b; an urgent update (the bar) draws /a again.
+  moves.drawing('/b');
+  expect(moves.visit()).toBe(2);
+  moves.drawing('/a');
+  expect(moves.visit()).toBe(1);
+  moves.drawing('/b');
+  expect(moves.visit()).toBe(2);
+  expect(moves.isLive(1)).toBe(true);
+  expect(moves.isLive(2)).toBe(true);
+  moves.committed('/b');
+  expect(moves.isLive(1)).toBe(false);
+  expect(moves.isLive(2)).toBe(true);
 });
 
 test('two setParams in a row add up before Next writes the first', () => {
