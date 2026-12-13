@@ -122,6 +122,8 @@ export function createMoves(
   let late = false;
   /** setParams's changes that Next has not written yet, for this path. */
   let kept: { path: string; search: URLSearchParams } | null = null;
+  /** The address of the last move the package asked Next for. */
+  let askedFor: string | null = null;
 
   function urlOf(href: string) {
     return new URL(href, host.location.href);
@@ -179,6 +181,12 @@ export function createMoves(
   function transitionStarted(href: string, type: string) {
     if (type === 'traverse') return;
     const url = urlOf(href).href;
+    // Next's report of the move the package just asked for (a search-only
+    // move has no pending move to compare with).
+    if (url === askedFor) {
+      askedFor = null;
+      return;
+    }
     if (pending && !pending.landed && pending.url === url) return;
     if (pending?.landed) {
       redirected();
@@ -235,6 +243,7 @@ export function createMoves(
   ): Promise<MoveResult> {
     const url = urlOf(href).href;
     late = false;
+    askedFor = url;
     if (!options.fromParams) kept = null;
     // The current address: nothing to wait for.
     if (url === host.location.href) {

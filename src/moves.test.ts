@@ -176,6 +176,35 @@ test('with the instrumentation hook, a move Next starts by itself gets the bar a
   ]);
 });
 
+test("with the instrumentation hook, Next's report of our own search-only move adds no second start", async () => {
+  const { moves, log, write } = setup();
+  const first = moves.searchWith({ q: 'cat' });
+  const second = moves.searchWith({ tag: 'red' });
+  void moves.start(
+    first ?? '',
+    () => moves.transitionStarted(first ?? '', 'replace'),
+    {
+      fromParams: true,
+    },
+  );
+  void moves.start(
+    second ?? '',
+    () => moves.transitionStarted(second ?? '', 'replace'),
+    {
+      fromParams: true,
+    },
+  );
+  // The kept changes stay: the two calls add up.
+  expect(second).toBe('/a?q=cat&tag=red');
+  write('/a?q=cat&tag=red');
+  await tick();
+  expect(log).toEqual([
+    'routeChangeStart /a?q=cat',
+    'routeChangeStart /a?q=cat&tag=red',
+    'routeChangeComplete /a?q=cat&tag=red',
+  ]);
+});
+
 test('a new move just after a page committed: the first is complete, not cancelled', async () => {
   const { moves, write } = setup();
   const first = moves.start('/b', () => {});
