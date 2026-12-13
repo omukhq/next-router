@@ -26,12 +26,27 @@ export const metadata: Metadata = {
     'A progress bar, router events and typed search params for the Next.js App Router. push waits for the new page and tells you how the move ended.',
 };
 
+/**
+ * Visits go to omuk.dev's Umami website, our own server: the stats
+ * dashboard (portal.omuk.dev) shows this site under omuk.dev, as one of its
+ * hosts. Only the live host counts, not localhost or a test deploy.
+ */
+const STATS_SCRIPT = 'https://u.omuk.dev/o.js';
+const STATS_SITE_ID = 'caaea7fb-725a-4110-89ea-93461b320e08';
+const STATS_DOMAIN = 'next-router.omuk.dev';
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${overpass.variable} ${overpassMono.variable}`}>
       <body>
         <ProgressBar />
         {children}
+        <script
+          async
+          src={STATS_SCRIPT}
+          data-website-id={STATS_SITE_ID}
+          data-domains={STATS_DOMAIN}
+        />
       </body>
     </html>
   );
