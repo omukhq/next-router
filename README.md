@@ -3,13 +3,16 @@
 A progress bar, router events and typed search params for the Next.js App Router. One import for every router part
 of an app.
 
-- **A progress bar** at the window's top on every page move. No setup beyond one component.
+- **A progress bar** at the window's top on every page move. One component in the root layout, nothing else.
 - **Moves you can wait for.** `await router.push('/cart')` ends when the new page is on screen, and says how it
   ended: `'complete'`, `'cancelled'` or `'timeout'`.
-- **Router events** (`routeChangeStart`, `routeChangeComplete`, `routeChangeError`), as the old Pages Router had them.
+- **Router events** (`routeChangeStart`, `routeChangeComplete`, `routeChangeError`), as the old Pages Router had them,
+  in a component or in plain code.
 - **Typed search params.** `useSearchParams(schema)` reads the address with any Standard Schema (Zod, Valibot,
   ArkType). `parseSearchParams` uses the same rules on the server.
 - **`setParams`**: change the search part in place. Calls in a row add up.
+- **`back(fallback)`**: Back, or a page of your choice when the visitor came from another site.
+- **`perVisit`**: a page's data load that runs once for each visit, for React's `use()`.
 - **Next's typed routes** for `Link`, `push` and `replace`.
 - **A lint rule** that keeps Next's own `Link` and router hooks out of the app.
 
@@ -71,28 +74,54 @@ import {
 ## Quick look
 
 ```tsx
-<Link href={`/products/${product.id}`}>{product.name}</Link>
+'use client';
+import * as z from 'zod';
+import { Link, useRouter, useSearchParams } from 'omuk-next-router';
 
-const router = useRouter();
+// Outside the component, so it stays the same object
+const ProductSearch = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  sort: z.enum(['newest', 'price']).default('newest'),
+});
 
-// Ends when the page is on screen: 'complete' | 'cancelled' | 'timeout'
-const result = await router.push('/cart');
-if (result === 'complete') showToast('Added to your cart');
+export function Products({ products }: { products: Product[] }) {
+  const router = useRouter();
+  // Typed by the schema: page is a number. A bad value (?page=abc) gives the default.
+  const { page, sort } = useSearchParams(ProductSearch);
 
-// Back, or '/products' when this page came first
-router.back('/products');
+  async function addToCart(product: Product) {
+    await saveToCart(product);
+    // Ends when the cart page is on screen: 'complete' | 'cancelled' | 'timeout'
+    if ((await router.push('/cart')) === 'complete') showToast('Added to your cart');
+  }
 
-// Change the search part in place; null removes a key
-router.setParams({ page: 2, q: null });
-
-// Typed by the schema: page is a number
-const { page, sort } = useSearchParams(ProductSearch);
+  return (
+    <>
+      {/* Change the search part in place; null removes a key */}
+      <button onClick={() => router.setParams({ sort: 'price', page: null })}>Sort by price</button>
+      {products.map((product) => (
+        <article key={product.id}>
+          <Link href={`/products/${product.id}`}>{product.name}</Link>
+          <button onClick={() => addToCart(product)}>Add</button>
+        </article>
+      ))}
+      <button onClick={() => router.setParams({ page: page + 1 })}>Next page</button>
+      {/* Back, or '/' when the visitor came from another site */}
+      <button onClick={() => router.back('/')}>Back</button>
+    </>
+  );
+}
 ```
+
+A component that calls `useSearchParams` needs a `<Suspense>` above it on a prerendered page, as Next's own hook does.
+"On screen" means React committed the new page: with a `loading.tsx`, that is its skeleton.
 
 Events work in a component (in an effect, or `{ once: true }` in a click handler) and in plain code:
 
 ```ts
-// analytics.ts: no component, so the export, not the hook
+// analytics.ts: no component, so the export, not the hook. Import this file once
+// from a client component (a provider in the root layout, say).
+'use client';
 import { routerEvents } from 'omuk-next-router';
 
 routerEvents.on('routeChangeComplete', (url) => analytics.page(url));
