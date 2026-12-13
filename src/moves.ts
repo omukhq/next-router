@@ -11,7 +11,12 @@
 // Next keeps control of its moves.
 
 import { type Bar, createBar } from './bar';
-import { createEvents, type EventHub, RouteChangeError } from './events';
+import {
+  createEvents,
+  type EventHub,
+  RouteChangeError,
+  type RouterEvents,
+} from './events';
 
 /** How a move ended. A move's promise never fails. */
 export type MoveResult = 'complete' | 'cancelled' | 'timeout';
@@ -268,7 +273,9 @@ export function listen(host: Host, moves: Moves) {
 }
 
 /** The events that `useRouter().events` gives. */
-export const routerEvents = createEvents();
+const eventHub = createEvents();
+/** The same object, without `emit`: only the package sends events. */
+export const routerEvents: RouterEvents = eventHub;
 /** The bar that <ProgressBar /> draws. */
 export const progressBar = createBar();
 
@@ -279,7 +286,7 @@ export function browserMoves(): Moves | null {
   if (typeof window === 'undefined') return null;
   if (!shared) {
     const host: Host = window;
-    shared = createMoves(host, routerEvents, progressBar);
+    shared = createMoves(host, eventHub, progressBar);
     listen(host, shared);
   }
   return shared;

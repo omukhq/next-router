@@ -89,6 +89,26 @@ router.setParams({ page: 2, q: null });
 const { page, sort } = useSearchParams(ProductSearch);
 ```
 
+Events work in a component (in an effect, or `{ once: true }` in a click handler) and in plain code:
+
+```ts
+// analytics.ts: no component, so the export, not the hook
+import { routerEvents } from 'omuk-next-router';
+
+routerEvents.on('routeChangeComplete', (url) => analytics.page(url));
+```
+
+```tsx
+// In a component: stop the listener when the component goes
+useEffect(() => {
+  const stop = new AbortController();
+  router.events.on('routeChangeStart', closeCartDrawer, { signal: stop.signal });
+  return () => stop.abort();
+}, [router]);
+```
+
+More in the [API reference](docs/api.md#events).
+
 ## Documents
 
 - [API reference](docs/api.md): every export, its options and its results.

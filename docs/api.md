@@ -119,14 +119,77 @@ Next's own.
 
 ### `events`
 
-For code outside React (analytics, a log). A component reads `usePathname()` instead.
+The router's events. They work anywhere: in a component, in a click handler, or in plain code with no component.
+`router.events` and the `routerEvents` export are the same object, so code outside React uses `routerEvents` (it
+cannot call a hook).
 
 ```ts
-const stop = new AbortController();
-router.events.on('routeChangeComplete', (url, { searchOnly }) => track(url), { signal: stop.signal });
-stop.abort();          // stops the handler
-// { once: true } stops it after one run; router.events.off(name, handler) also works.
+router.events.on(name, handler);                       // until off()
+router.events.on(name, handler, { once: true });       // one run
+router.events.on(name, handler, { signal });           // until the signal aborts
+router.events.off(name, handler);
 ```
+
+**In a component**, listen in an effect and stop in its cleanup, or the handler stays after the component goes:
+
+```tsx
+'use client';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'omuk-next-router';
+
+/** How many pages the person opened since this counter appeared. */
+export function PageCount() {
+  const router = useRouter();
+  const [moves, setMoves] = useState(0);
+
+  useEffect(() => {
+    const stop = new AbortController();
+    router.events.on('routeChangeComplete', () => setMoves((n) => n + 1), { signal: stop.signal });
+    return () => stop.abort();
+  }, [router]);
+
+  return <span>{moves}</span>;
+}
+```
+
+**In a click handler**, `{ once: true }` needs no effect: the handler goes after one run.
+
+```tsx
+<button
+  onClick={() => {
+    router.events.on('routeChangeComplete', () => showToast('Order placed'), { once: true });
+    void router.push('/orders');
+  }}
+>
+  Place order
+</button>
+```
+
+Often simpler: `await router.push()` ends at the same moment.
+
+```tsx
+<button
+  onClick={async () => {
+    if ((await router.push('/orders')) === 'complete') showToast('Order placed');
+  }}
+>
+  Place order
+</button>
+```
+
+**Outside React** (analytics, a log), import `routerEvents` once, in a client file that the app loads:
+
+```ts
+'use client';
+import { routerEvents } from 'omuk-next-router';
+
+routerEvents.on('routeChangeComplete', (url) => analytics.page(url));
+routerEvents.on('routeChangeError', (error, url) => {
+  if (error.timeout) log.warn(`Slow page: ${url}`);
+});
+```
+
+To know only which page shows, a component reads `usePathname()`: it draws again by itself, with no listener.
 
 | Event | Arguments | When |
 |---|---|---|
@@ -227,6 +290,6 @@ Next's own hooks, passed on unchanged, so every router part comes from one impor
 | `SetParamsOptions` | `setParams` options. |
 | `SearchUpdates` | `setParams` updates. |
 | `LinkProps<T>` | `Link`'s props. |
-| `RouterEvents`, `RouterEventMap`, `RouterEventName`, `ListenOptions`, `RouteChange` | The events. |
+| `RouterEvents`, `RouterEventMap`, `RouterEventName`, `ListenOptions`, `RouteChange` | The events (`routerEvents` is a `RouterEvents`). |
 | `RouteChangeError` | The error of `routeChangeError` (a class). |
 | `StandardSchemaV1`, `SchemaOutput<S>`, `SearchSource` | The search params. |

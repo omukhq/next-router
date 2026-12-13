@@ -1,7 +1,7 @@
-// Router events, as the old Next.js router had them (router.events), for
-// code outside React: analytics, a log. A component reads usePathname()
-// instead. Each event goes out in a microtask, after React's commit, so a
-// listener never sees a page half drawn.
+// Router events, as the old Next.js router had them (router.events, and
+// routerEvents for code with no component: analytics, a log). Each event
+// goes out in a microtask, after React's commit, so a listener never sees a
+// page half drawn.
 
 /** What changed: only the search part (or the `#` part), or the path too. */
 export type RouteChange = { searchOnly: boolean };
