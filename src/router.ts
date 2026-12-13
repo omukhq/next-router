@@ -6,6 +6,7 @@ import type { useRouter as useNextRouter } from 'next/navigation';
 import type { RouterEvents } from './events';
 import {
   browserMoves,
+  type MoveHandlers,
   type MoveResult,
   routerEvents,
   type SearchUpdates,
@@ -14,7 +15,8 @@ import {
 
 type NextRouter = ReturnType<typeof useNextRouter>;
 
-export type MoveOptions = {
+/** `onRouteChange…` run for this move only, as Link's props do. */
+export type MoveOptions = MoveHandlers & {
   /** false: keep the scroll place (Next's `scroll`). */
   scroll?: boolean;
   /** Ask the server for the pages' data again first (a new session, say). */
@@ -68,12 +70,20 @@ export function createRouter(next: NextRouter): Router {
     kind: 'push' | 'replace',
     options: MoveOptions = {},
   ) {
-    return startMove(href, () => {
-      if (options.refresh) next.refresh();
-      const nextOptions = { scroll: options.scroll };
-      if (kind === 'push') next.push(href, nextOptions);
-      else next.replace(href, nextOptions);
-    });
+    const { onRouteChangeStart, onRouteChangeComplete, onRouteChangeError } =
+      options;
+    return startMove(
+      href,
+      () => {
+        if (options.refresh) next.refresh();
+        const nextOptions = { scroll: options.scroll };
+        if (kind === 'push') next.push(href, nextOptions);
+        else next.replace(href, nextOptions);
+      },
+      {
+        on: { onRouteChangeStart, onRouteChangeComplete, onRouteChangeError },
+      },
+    );
   }
 
   return {

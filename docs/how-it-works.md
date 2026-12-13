@@ -10,8 +10,14 @@ A move is complete when React commits the new page's first frame. Two signals te
 | The Navigation API's `currententrychange` event | A redirect back to the same path (on `/cart`, a link to `/` that the server sends back to `/cart`): Next writes the history, but the path stays, so no new Fragment comes | Browsers with the Navigation API |
 
 - Next writes the history in an insertion effect, during the same commit. The Fragment's ref runs later in that
-  commit, so a move to a new path is complete by the ref. A history write whose path did not change completes the
-  move in a microtask, after the commit.
+  commit. The move does not complete at the ref: it completes after React's work for that commit (two
+  `MessageChannel` messages later, the way React's scheduler queues its work), with no effect of its own.
+- Why it waits: a page that calls `redirect()` after it starts to stream commits its own address first. Next's
+  redirect boundary then starts the move to the target from an effect. Next reports that move to
+  `onRouterTransitionStart` (`omuk-next-router/instrumentation`), which keeps the first move pending, so it completes
+  on the target page with one start and one complete. Without the hook, the redirect counts as two moves.
+- The same hook sees moves that Next starts without the package (its own `Link` or router, a server action's
+  redirect): they get the bar and the events too.
 - The package never calls `event.intercept()`: Next keeps control of its own moves.
 - A move that changes only the search part has no new page to wait for: it gives `'complete'` at once. With the
   Navigation API, its `routeChangeComplete` fires at its history write; without it, at the call.

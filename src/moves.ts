@@ -15,6 +15,7 @@ import {
   createEvents,
   type EventHub,
   RouteChangeError,
+  type RouterEventHandler,
   type RouterEvents,
 } from './events';
 
@@ -47,13 +48,56 @@ type Pending = {
   timer: ReturnType<typeof setTimeout>;
   /** Back and Forward show no bar. */
   bar: boolean;
+  /** Its page is committed: it completes unless Next moves on (see land). */
+  landed: boolean;
+  /** This move's own handlers (Link's event props). */
+  on?: MoveHandlers;
 };
+
+/** One move's own event handlers: Link's `onRouteChange…` props. */
+export type MoveHandlers = {
+  onRouteChangeStart?: RouterEventHandler<'routeChangeStart'>;
+  onRouteChangeComplete?: RouterEventHandler<'routeChangeComplete'>;
+  onRouteChangeError?: RouterEventHandler<'routeChangeError'>;
+};
+
+/** Runs a move's own handler after the router events' listeners. */
+function later(run: (() => void) | undefined) {
+  if (run) queueMicrotask(run);
+}
+
+/**
+ * Runs `run` after the work React has queued now: the effects of the
+ * commit that is running. React's scheduler queues its work as
+ * MessageChannel messages, and a commit's effects can come one message
+ * after the commit. Two messages of our own come after both.
+ */
+function afterReactWork(run: () => void) {
+  if (typeof MessageChannel === 'undefined') {
+    setTimeout(run, 0);
+    return;
+  }
+  const channel = new MessageChannel();
+  let hops = 0;
+  channel.port1.onmessage = () => {
+    hops += 1;
+    if (hops < 2) {
+      channel.port2.postMessage(null);
+      return;
+    }
+    channel.port1.close();
+    run();
+  };
+  channel.port2.postMessage(null);
+}
 
 export type StartOptions = {
   /** Show the bar (false for Back and Forward). */
   bar?: boolean;
   /** A setParams move: keep its kept changes. */
   fromParams?: boolean;
+  /** This move's own handlers (Link's event props). */
+  on?: MoveHandlers;
 };
 
 export type Moves = ReturnType<typeof createMoves>;
@@ -73,7 +117,7 @@ export function createMoves(
   let committedPath = firstPath;
   let pending: Pending | null = null;
   /** A search-only move whose history write is still to come. */
-  let searchMove: string | null = null;
+  let searchMove: { url: string; on?: MoveHandlers } | null = null;
   /** A move timed out: its page, if it comes, completes with no start. */
   let late = false;
   /** setParams's changes that Next has not written yet, for this path. */
@@ -91,24 +135,75 @@ export function createMoves(
     if (move.bar) bar.finish();
     move.resolve(result);
     if (result === 'complete') {
-      events.emit('routeChangeComplete', host.location.href, {
-        searchOnly: false,
-      });
+      const url = host.location.href;
+      const change = { searchOnly: false };
+      events.emit('routeChangeComplete', url, change);
+      const handler = move.on?.onRouteChangeComplete;
+      later(handler && (() => handler(url, change)));
     } else {
-      events.emit(
-        'routeChangeError',
-        new RouteChangeError(result, move.url),
-        move.url,
-      );
+      const error = new RouteChangeError(result, move.url);
+      events.emit('routeChangeError', error, move.url);
+      const handler = move.on?.onRouteChangeError;
+      later(handler && (() => handler(error, move.url)));
     }
   }
 
-  function wait(url: string, showBar: boolean): Promise<MoveResult> {
+  /**
+   * The move's page is committed: it completes after React's work for the
+   * commit, not at once. A page that calls `redirect()` after it starts to
+   * stream commits its own address first, and Next's redirect boundary
+   * then starts the move to the target from an effect. That move
+   * (`redirected`) keeps this one pending, so the move completes on the
+   * real page.
+   */
+  function land() {
+    const move = pending;
+    if (!move || move.landed) return;
+    move.landed = true;
+    afterReactWork(() => {
+      if (pending === move && move.landed) settle('complete');
+    });
+  }
+
+  /** Next started a move of its own after the page landed: a redirect. */
+  function redirected() {
+    if (pending?.landed) pending.landed = false;
+  }
+
+  /**
+   * Next started a move (`onRouterTransitionStart`, from the app's
+   * instrumentation). Ours: nothing to do. After a landed page: a redirect.
+   * Else a move that Next started without the package (its own Link or
+   * router, a server action): it gets the bar and the events too.
+   */
+  function transitionStarted(href: string, type: string) {
+    if (type === 'traverse') return;
+    const url = urlOf(href).href;
+    if (pending && !pending.landed && pending.url === url) return;
+    if (pending?.landed) {
+      redirected();
+      return;
+    }
+    void start(url, () => {});
+  }
+
+  /** How a move that a new one replaces ends: its page may already be in. */
+  function replaced() {
+    settle(pending?.landed ? 'complete' : 'cancelled');
+  }
+
+  function wait(
+    url: string,
+    showBar: boolean,
+    on?: MoveHandlers,
+  ): Promise<MoveResult> {
     return new Promise((resolve) => {
       pending = {
         url,
         resolve,
         bar: showBar,
+        landed: false,
+        on,
         timer: setTimeout(() => {
           settle('timeout');
           late = true;
@@ -118,9 +213,15 @@ export function createMoves(
     });
   }
 
-  function emitSearchComplete(url: string) {
-    if (host.navigation) searchMove = url;
-    else events.emit('routeChangeComplete', url, { searchOnly: true });
+  function emitSearchComplete(url: string, on?: MoveHandlers) {
+    if (host.navigation) {
+      searchMove = { url, on };
+      return;
+    }
+    const change = { searchOnly: true };
+    events.emit('routeChangeComplete', url, change);
+    const handler = on?.onRouteChangeComplete;
+    later(handler && (() => handler(url, change)));
   }
 
   /**
@@ -140,15 +241,19 @@ export function createMoves(
       run();
       return Promise.resolve('complete');
     }
-    settle('cancelled');
-    const searchOnly = urlOf(url).pathname === host.location.pathname;
-    events.emit('routeChangeStart', url, { searchOnly });
-    if (searchOnly) {
-      emitSearchComplete(url);
+    replaced();
+    const change = {
+      searchOnly: urlOf(url).pathname === host.location.pathname,
+    };
+    events.emit('routeChangeStart', url, change);
+    const onStart = options.on?.onRouteChangeStart;
+    later(onStart && (() => onStart(url, change)));
+    if (change.searchOnly) {
+      emitSearchComplete(url, options.on);
       run();
       return Promise.resolve('complete');
     }
-    const done = wait(url, options.bar ?? true);
+    const done = wait(url, options.bar ?? true, options.on);
     run();
     return done;
   }
@@ -168,7 +273,7 @@ export function createMoves(
     committedPath = pathname;
     kept = null;
     if (pending) {
-      settle('complete');
+      land();
     } else if (late) {
       late = false;
       events.emit('routeChangeComplete', host.location.href, {
@@ -190,12 +295,15 @@ export function createMoves(
     }
     // After the commit: a new path's Fragment completes its move first.
     queueMicrotask(() => {
-      if (searchMove === url) {
+      if (searchMove?.url === url) {
+        const handler = searchMove.on?.onRouteChangeComplete;
         searchMove = null;
-        events.emit('routeChangeComplete', url, { searchOnly: true });
+        const change = { searchOnly: true };
+        events.emit('routeChangeComplete', url, change);
+        later(handler && (() => handler(url, change)));
       } else if (pending && host.location.pathname === committedPath) {
         // The path stayed: a redirect back to the same path.
-        settle('complete');
+        land();
       }
     });
   }
@@ -205,7 +313,7 @@ export function createMoves(
     const url = urlOf(href).href;
     late = false;
     kept = null;
-    settle('cancelled');
+    replaced();
     const searchOnly = urlOf(url).pathname === committedPath;
     events.emit('routeChangeStart', url, { searchOnly });
     if (searchOnly) {
@@ -243,6 +351,8 @@ export function createMoves(
     committed,
     wrote,
     traversing,
+    redirected,
+    transitionStarted,
     searchWith,
     hasMoved() {
       return moved;
@@ -259,10 +369,10 @@ export function listen(host: Host, moves: Moves) {
   if (navigation) {
     navigation.addEventListener('navigate', (event: NavigateEventLike) => {
       const destination = event.destination;
-      if (event.navigationType !== 'traverse' || !destination?.sameDocument) {
-        return;
-      }
-      moves.traversing(destination.url);
+      if (!destination?.sameDocument) return;
+      if (event.navigationType === 'traverse')
+        moves.traversing(destination.url);
+      else moves.redirected();
     });
     navigation.addEventListener('currententrychange', () => moves.wrote());
   } else {

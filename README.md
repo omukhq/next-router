@@ -61,6 +61,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 It must come before `{children}`: React draws in tree order, so the bar notes the new path before a page reads the
 visit count (`perVisit`). One only: a second one gives a warning in development.
 
+Then pass on Next's report of each move it starts, in `instrumentation-client.ts` at the app's root:
+
+```ts
+// instrumentation-client.ts
+export { onRouterTransitionStart } from 'omuk-next-router/instrumentation';
+```
+
+With it, a page that calls `redirect()` completes its move on the target, not on its own address, and a move that
+Next starts by itself (a server action's redirect) gets the bar and the events too. Without it, such a redirect
+counts as two moves.
+
 Then import every router part from `omuk-next-router`, not from `next/link` or `next/navigation`:
 
 ```tsx
@@ -116,7 +127,7 @@ export function Products({ products }: { products: Product[] }) {
 A component that calls `useSearchParams` needs a `<Suspense>` above it on a prerendered page, as Next's own hook does.
 "On screen" means React committed the new page: with a `loading.tsx`, that is its skeleton.
 
-Events work in a component (in an effect, or `{ once: true }` in a click handler) and in plain code:
+Events for every move, in plain code:
 
 ```ts
 // analytics.ts: no component, so the export, not the hook. Import this file once
@@ -127,14 +138,25 @@ import { routerEvents } from 'omuk-next-router';
 routerEvents.on('routeChangeComplete', (url) => analytics.page(url));
 ```
 
+Events for one move: `Link`'s props, or the same names as options of `push` and `replace`:
+
 ```tsx
-// In a component: stop the listener when the component goes
-useEffect(() => {
-  const stop = new AbortController();
-  router.events.on('routeChangeStart', closeCartDrawer, { signal: stop.signal });
-  return () => stop.abort();
-}, [router]);
+<Link
+  href="/checkout"
+  onRouteChangeStart={() => setLeaving(true)}
+  onRouteChangeComplete={(url) => analytics.page(url)}
+  onRouteChangeError={(error) => error.timeout && showToast('The page is slow. Try again.')}
+>
+  Checkout
+</Link>
+
+router.push('/orders', {
+  onRouteChangeComplete: () => showToast('Order placed'),
+  onRouteChangeError: (error) => error.timeout && showToast('The page is slow. Try again.'),
+});
 ```
+
+To show events in a component, read them with `useSyncExternalStore`: no effect needed (see the API reference).
 
 More in the [API reference](docs/api.md#events).
 

@@ -68,11 +68,23 @@ function setup(options: { navigation?: boolean; timeoutMs?: number } = {}) {
       for (const listener of popstate) listener();
     }
   }
-  return { moves, bar, log, write, traverse };
+  /** Next's own replace (a page's redirect): a navigate event, then the write. */
+  function redirect(href: string) {
+    const next = new URL(href, url);
+    navigation?.dispatchEvent(
+      Object.assign(new Event('navigate'), {
+        navigationType: 'replace',
+        destination: { url: next.href, sameDocument: true },
+      }),
+    );
+    write(href);
+  }
+  return { moves, bar, log, write, traverse, redirect };
 }
 
+/** Waits until the moves' MessageChannel steps (afterReactWork) are done. */
 function tick() {
-  return new Promise((resolve) => setTimeout(resolve, 0));
+  return new Promise((resolve) => setTimeout(resolve, 10));
 }
 
 test('a move to a new path is complete when the page is committed', async () => {
@@ -107,12 +119,116 @@ test('a redirect back to the same path completes at the history write', async ()
   expect(log).toEqual(['routeChangeStart /b', 'routeChangeComplete /a']);
 });
 
+test('a page that redirects commits its own address first; the move completes on the target', async () => {
+  const { moves, log, write, redirect } = setup();
+  let result = '';
+  const done = moves.start('/bounce', () => {});
+  void done.then((value) => {
+    result = value;
+  });
+  // Next commits /bounce, then replaces it with /c in the same task.
+  write('/bounce');
+  moves.committed('/bounce');
+  redirect('/c');
+  moves.committed('/c');
+  await tick();
+  expect(result).toBe('complete');
+  expect(log).toEqual(['routeChangeStart /bounce', 'routeChangeComplete /c']);
+});
+
+test('with the instrumentation hook, a redirect slower than the commit still completes on the target', async () => {
+  const { moves, log, write, bar } = setup({ navigation: false });
+  const done = moves.start('/old', () => {});
+  write('/old');
+  moves.committed('/old');
+  // Next's redirect boundary, in an effect: the hook sees its move first.
+  moves.transitionStarted('/products', 'replace');
+  await tick();
+  expect(bar.progress()).not.toBeNull();
+  write('/products');
+  moves.committed('/products');
+  expect(await done).toBe('complete');
+  await tick();
+  expect(log).toEqual([
+    'routeChangeStart /old',
+    'routeChangeComplete /products',
+  ]);
+});
+
+test('with the instrumentation hook, a move Next starts by itself gets the bar and the events', async () => {
+  const { moves, log, write, bar } = setup();
+  // Our own move: the hook sees it too, and does nothing more.
+  void moves.start('/b', () => moves.transitionStarted('/b', 'push'));
+  write('/b');
+  moves.committed('/b');
+  await tick();
+  // Next's own Link, with no package call.
+  moves.transitionStarted('/c', 'push');
+  expect(bar.progress()).toBe(0.1);
+  write('/c');
+  moves.committed('/c');
+  await tick();
+  expect(log).toEqual([
+    'routeChangeStart /b',
+    'routeChangeComplete /b',
+    'routeChangeStart /c',
+    'routeChangeComplete /c',
+  ]);
+});
+
+test('a new move just after a page committed: the first is complete, not cancelled', async () => {
+  const { moves, write } = setup();
+  const first = moves.start('/b', () => {});
+  write('/b');
+  moves.committed('/b');
+  void moves.start('/c', () => {});
+  expect(await first).toBe('complete');
+});
+
 test('without the Navigation API, a new path still completes by the commit', async () => {
   const { moves, write } = setup({ navigation: false });
   const done = moves.start('/b', () => {});
   write('/b');
   moves.committed('/b');
   expect(await done).toBe('complete');
+});
+
+test("a move's own handlers (Link's props) run for that move only, after the listeners", async () => {
+  const { moves, log, write } = setup();
+  function own(name: string) {
+    return (first: unknown) => {
+      const url =
+        first instanceof Error ? 'error' : new URL(String(first)).pathname;
+      log.push(`own ${name} ${url}`);
+    };
+  }
+  const on = {
+    onRouteChangeStart: own('start'),
+    onRouteChangeComplete: own('complete'),
+    onRouteChangeError: own('error'),
+  };
+  // Cancelled by a move with no handlers: only its error is its own.
+  void moves.start('/b', () => {}, { on });
+  void moves.start('/c', () => {});
+  write('/c');
+  moves.committed('/c');
+  await tick();
+  void moves.start('/d', () => {}, { on });
+  write('/d');
+  moves.committed('/d');
+  await tick();
+  expect(log).toEqual([
+    'routeChangeStart /b',
+    'own start /b',
+    'routeChangeError /b',
+    'own error error',
+    'routeChangeStart /c',
+    'routeChangeComplete /c',
+    'routeChangeStart /d',
+    'own start /d',
+    'routeChangeComplete /d',
+    'own complete /d',
+  ]);
 });
 
 test('a new move cancels the pending one', async () => {

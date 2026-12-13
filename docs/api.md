@@ -56,6 +56,22 @@ Next's `Link`, which starts the bar.
   with a key held down, or a click already stopped. `event.preventDefault()` in your own `onNavigate` stops the move
   and the bar.
 
+**Its own events.** `onRouteChangeStart`, `onRouteChangeComplete` and `onRouteChangeError` run for this link's move
+only, with the same arguments as the [router events](#events), just after the router events' listeners:
+
+```tsx
+<Link
+  href="/checkout"
+  onRouteChangeStart={() => setLeaving(true)}
+  onRouteChangeComplete={(url) => analytics.page(url)}
+  onRouteChangeError={(error) => error.timeout && showToast('The page is slow. Try again.')}
+>
+  Checkout
+</Link>
+```
+
+After a redirect, `onRouteChangeComplete` gets the final address. A move to the current address runs none of them.
+
 ## `useRouter()`
 
 Next's router, with moves that show the bar and tell when they end. The same object on each draw.
@@ -75,6 +91,14 @@ const result = await router.replace('/account', { refresh: true });
 |---|---|---|
 | `scroll` | `boolean` | `false` keeps the scroll place (Next's `scroll`). |
 | `refresh` | `boolean` | Asks the server for the pages' data again first (a new session, say). |
+| `onRouteChangeStart`, `onRouteChangeComplete`, `onRouteChangeError` | the [event](#events) handlers | Run for this move only, as `Link`'s props do. |
+
+```ts
+router.push('/orders', {
+  onRouteChangeComplete: () => showToast('Order placed'),
+  onRouteChangeError: (error) => error.timeout && showToast('The page is slow. Try again.'),
+});
+```
 
 The promise never fails. It gives the result:
 
@@ -130,42 +154,49 @@ router.events.on(name, handler, { signal });           // until the signal abort
 router.events.off(name, handler);
 ```
 
-**In a component**, listen in an effect and stop in its cleanup, or the handler stays after the component goes:
+**To show events in a component**, listen in plain code and read the result with `useSyncExternalStore`. No
+effect, and the listener never needs a cleanup:
 
 ```tsx
 'use client';
-import { useEffect, useState } from 'react';
-import { useRouter } from 'omuk-next-router';
+import { routerEvents } from 'omuk-next-router';
+import { useSyncExternalStore } from 'react';
 
-/** How many pages the person opened since this counter appeared. */
+// Plain code: one listener for the whole tab.
+let pages = 0;
+const listeners = new Set<() => void>();
+routerEvents.on('routeChangeComplete', () => {
+  pages += 1;
+  for (const listener of listeners) listener();
+});
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** How many pages the person opened in this tab. */
 export function PageCount() {
-  const router = useRouter();
-  const [moves, setMoves] = useState(0);
-
-  useEffect(() => {
-    const stop = new AbortController();
-    router.events.on('routeChangeComplete', () => setMoves((n) => n + 1), { signal: stop.signal });
-    return () => stop.abort();
-  }, [router]);
-
-  return <span>{moves}</span>;
+  const count = useSyncExternalStore(subscribe, () => pages, () => 0);
+  return <span>{count}</span>;
 }
 ```
 
-**In a click handler**, `{ once: true }` needs no effect: the handler goes after one run.
+The test app's toasts work this way (`example/app/router-log.ts`).
+
+A listener added in a component's code (an effect, say) stays after the component goes: stop it with `{ signal }`.
+
+**For one move**, give the handlers to that move: `Link`'s props, or the options of `push` and `replace`.
 
 ```tsx
-<button
-  onClick={() => {
-    router.events.on('routeChangeComplete', () => showToast('Order placed'), { once: true });
-    void router.push('/orders');
-  }}
->
+<Link href="/orders" onRouteChangeComplete={() => showToast('Order placed')}>Orders</Link>
+
+<button onClick={() => router.push('/orders', { onRouteChangeComplete: () => showToast('Order placed') })}>
   Place order
 </button>
 ```
 
-Often simpler: `await router.push()` ends at the same moment.
+Or `await router.push()`: it ends at the same moment.
 
 ```tsx
 <button

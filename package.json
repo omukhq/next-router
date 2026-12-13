@@ -11,6 +11,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./instrumentation": "./src/transition-hook.ts",
     "./biome/next-router.grit": "./biome/next-router.grit"
   },
   "files": [
@@ -28,7 +29,9 @@
     "typecheck": "tsc --noEmit -p .",
     "lint": "biome check",
     "format": "biome format --write",
-    "check": "bun run lint && bun run typecheck && bun run test"
+    "check": "bun run lint && bun run typecheck && bun run test",
+    "example": "next dev example --port 4300",
+    "example:build": "next build example"
   },
   "peerDependencies": {
     "next": ">=16.5 <17",
@@ -43,6 +46,7 @@
     "next": "16.5.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "zod": "^4.6.7"
   }
 }
