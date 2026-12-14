@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "omuk-next-router",
+      "name": "@omuk/next-router",
       "devDependencies": {
         "@biomejs/biome": "2.5.12",
         "@happy-dom/global-registrator": "^21.0.4",

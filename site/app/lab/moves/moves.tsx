@@ -5,7 +5,7 @@ import {
   type MoveHandlers,
   type MoveResult,
   useRouter,
-} from 'omuk-next-router';
+} from '@omuk/next-router';
 import { useState } from 'react';
 
 /** An alert for each event of one move: Link's props and push's options. */

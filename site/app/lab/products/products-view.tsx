@@ -6,7 +6,7 @@ import {
   usePathname,
   useRouter,
   useSearchParams,
-} from 'omuk-next-router';
+} from '@omuk/next-router';
 import { useState } from 'react';
 import { ProductSearch } from './search';
 

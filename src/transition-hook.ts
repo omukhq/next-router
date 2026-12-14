@@ -9,11 +9,11 @@
 //
 // Add it in next.config.ts:
 //
-//   instrumentationClientInject: ['omuk-next-router/instrumentation']
+//   instrumentationClientInject: ['@omuk/next-router/instrumentation']
 //
 // or re-export it from the app's instrumentation-client.ts:
 //
-//   export { onRouterTransitionStart } from 'omuk-next-router/instrumentation';
+//   export { onRouterTransitionStart } from '@omuk/next-router/instrumentation';
 
 import { browserMoves } from './moves';
 

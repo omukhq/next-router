@@ -1,6 +1,6 @@
 'use client';
 
-import { Link, usePathname } from 'omuk-next-router';
+import { Link, usePathname } from '@omuk/next-router';
 import { useSyncExternalStore } from 'react';
 import type { DocHeading, DocPage } from '@/lib/docs';
 

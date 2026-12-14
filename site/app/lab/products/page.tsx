@@ -1,4 +1,4 @@
-import { parseSearchParams } from 'omuk-next-router';
+import { parseSearchParams } from '@omuk/next-router';
 import { Suspense } from 'react';
 import { sleep } from '@/lib/sleep';
 import { ProductsView } from './products-view';

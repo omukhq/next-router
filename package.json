@@ -1,5 +1,5 @@
 {
-  "name": "omuk-next-router",
+  "name": "@omuk/next-router",
   "version": "0.1.0",
   "description": "A progress bar, router events and typed search params for the Next.js App Router.",
   "license": "MIT",

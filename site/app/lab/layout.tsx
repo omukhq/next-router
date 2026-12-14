@@ -1,10 +1,10 @@
-import { Link } from 'omuk-next-router';
+import { Link } from '@omuk/next-router';
 import type { ReactNode } from 'react';
 import { EventLog } from './event-log';
 import './lab.css';
 import { Toasts } from './toasts';
 
-export const metadata = { title: 'Lab: omuk-next-router' };
+export const metadata = { title: 'Lab: @omuk/next-router' };
 
 /** The test pages: every kind of move, with a log of every router event. */
 export default function LabLayout({ children }: { children: ReactNode }) {

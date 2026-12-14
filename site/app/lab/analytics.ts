@@ -1,7 +1,7 @@
 'use client';
 
 // Plain code with no component: the routerEvents export, not the hook.
-import { routerEvents } from 'omuk-next-router';
+import { routerEvents } from '@omuk/next-router';
 
 export const analytics = { pages: [] as string[] };
 

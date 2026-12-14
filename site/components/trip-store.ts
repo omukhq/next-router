@@ -1,6 +1,6 @@
 // The router events log on the home page: plain code with no component and
 // no effect. Components read it with useSyncExternalStore.
-import { type RouteChange, routerEvents } from 'omuk-next-router';
+import { type RouteChange, routerEvents } from '@omuk/next-router';
 
 export type EventKind =
   | 'routeChangeStart'

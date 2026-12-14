@@ -1,6 +1,6 @@
 'use client';
 
-import { Link, usePathname } from 'omuk-next-router';
+import { Link, usePathname } from '@omuk/next-router';
 import type { ReactNode } from 'react';
 import { listenForCopy } from '@/lib/copy-code';
 

@@ -1,4 +1,4 @@
-import { Link } from 'omuk-next-router';
+import { Link } from '@omuk/next-router';
 import { type ReactNode, Suspense } from 'react';
 import { Code } from '@/components/code';
 import { Journey } from '@/components/journey';
@@ -43,10 +43,10 @@ export default function HomeLayout({ children }: { children: ReactNode }) {
         <ol className="steps">
           <li>
             <h3>Install</h3>
-            <Code>{`bun add omuk-next-router
+            <Code>{`bun add @omuk/next-router
 
 // next.config.ts
-transpilePackages: ['omuk-next-router'],`}</Code>
+transpilePackages: ['@omuk/next-router'],`}</Code>
           </li>
           <li>
             <h3>Put the bar first in body</h3>
@@ -60,7 +60,7 @@ transpilePackages: ['omuk-next-router'],`}</Code>
             <h3>Pass on Next's report</h3>
             <Code>{`// instrumentation-client.ts
 export { onRouterTransitionStart }
-  from 'omuk-next-router/instrumentation';`}</Code>
+  from '@omuk/next-router/instrumentation';`}</Code>
             <p>A page that redirects then ends its move on the target.</p>
           </li>
         </ol>

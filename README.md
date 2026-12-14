@@ -1,4 +1,4 @@
-# omuk-next-router
+# @omuk/next-router
 
 A progress bar, router events and typed search params for the Next.js App Router. One import for every router part
 of an app.
@@ -21,8 +21,8 @@ Needs Next.js 16.5 or later (below 17) and React 19.2 or later.
 ## Install
 
 ```sh
-bun add omuk-next-router
-# or: npm install omuk-next-router
+bun add @omuk/next-router
+# or: npm install @omuk/next-router
 ```
 
 The package ships TypeScript source. Add it to `transpilePackages` in `next.config.ts`:
@@ -31,7 +31,7 @@ The package ships TypeScript source. Add it to `transpilePackages` in `next.conf
 import type { NextConfig } from 'next';
 
 const config: NextConfig = {
-  transpilePackages: ['omuk-next-router'],
+  transpilePackages: ['@omuk/next-router'],
   typedRoutes: true, // optional: Link, push and replace then take only the app's routes
 };
 
@@ -44,7 +44,7 @@ Put one `<ProgressBar />` in the root layout, **first in `<body>`, before the pa
 
 ```tsx
 // app/layout.tsx
-import { ProgressBar } from 'omuk-next-router';
+import { ProgressBar } from '@omuk/next-router';
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -65,19 +65,19 @@ Then pass on Next's report of each move it starts, in `instrumentation-client.ts
 
 ```ts
 // instrumentation-client.ts
-export { onRouterTransitionStart } from 'omuk-next-router/instrumentation';
+export { onRouterTransitionStart } from '@omuk/next-router/instrumentation';
 ```
 
 With it, a page that calls `redirect()` completes its move on the target, not on its own address, and a move that
 Next starts by itself (a server action's redirect) gets the bar and the events too. Without it, such a redirect
 counts as two moves.
 
-Then import every router part from `omuk-next-router`, not from `next/link` or `next/navigation`:
+Then import every router part from `@omuk/next-router`, not from `next/link` or `next/navigation`:
 
 ```tsx
 import {
   Link, perVisit, useParams, usePathname, useRouter, useSearchParams,
-} from 'omuk-next-router';
+} from '@omuk/next-router';
 ```
 
 `redirect`, `notFound` and the other server parts still come from `next/navigation`.
@@ -87,7 +87,7 @@ import {
 ```tsx
 'use client';
 import * as z from 'zod';
-import { Link, useRouter, useSearchParams } from 'omuk-next-router';
+import { Link, useRouter, useSearchParams } from '@omuk/next-router';
 
 // Outside the component, so it stays the same object
 const ProductSearch = z.object({
@@ -133,7 +133,7 @@ Events for every move, in plain code:
 // analytics.ts: no component, so the export, not the hook. Import this file once
 // from a client component (a provider in the root layout, say).
 'use client';
-import { routerEvents } from 'omuk-next-router';
+import { routerEvents } from '@omuk/next-router';
 
 routerEvents.on('routeChangeComplete', (url) => analytics.page(url));
 ```
@@ -188,7 +188,7 @@ A Biome plugin refuses `next/link`, and `useRouter`, `usePathname`, `useParams` 
 
 ```json
 {
-  "plugins": ["./node_modules/omuk-next-router/biome/next-router.grit"]
+  "plugins": ["./node_modules/@omuk/next-router/biome/next-router.grit"]
 }
 ```
 

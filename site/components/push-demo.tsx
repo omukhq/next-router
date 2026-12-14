@@ -1,6 +1,6 @@
 'use client';
 
-import { type MoveResult, useRouter } from 'omuk-next-router';
+import { type MoveResult, useRouter } from '@omuk/next-router';
 import { useState } from 'react';
 
 type Shown = MoveResult | 'waiting' | null;

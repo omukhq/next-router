@@ -1,4 +1,4 @@
-# Publishes omuk-next-router to npm when a release tag (v1.2.3) is pushed.
+# Publishes @omuk/next-router to npm when a release tag (v1.2.3) is pushed.
 #
 # npm Trusted Publishing: npm trusts this workflow of this repo (set on
 # npmjs.com, the package's settings), so no token is stored anywhere, and

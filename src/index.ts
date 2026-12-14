@@ -1,4 +1,4 @@
-// omuk-next-router: every router part of a Next.js app, from one import.
+// @omuk/next-router: every router part of a Next.js app, from one import.
 // No 'use client' here: a server page imports parseSearchParams. The
 // component and hook files have it.
 

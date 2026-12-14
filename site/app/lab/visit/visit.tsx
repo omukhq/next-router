@@ -1,6 +1,6 @@
 'use client';
 
-import { perVisit } from 'omuk-next-router';
+import { perVisit } from '@omuk/next-router';
 import { use, useState } from 'react';
 
 const visitLoad = perVisit<string>();

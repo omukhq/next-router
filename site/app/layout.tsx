@@ -1,6 +1,6 @@
+import { ProgressBar } from '@omuk/next-router';
 import type { Metadata } from 'next';
 import { Overpass, Overpass_Mono } from 'next/font/google';
-import { ProgressBar } from 'omuk-next-router';
 import type { ReactNode } from 'react';
 import './globals.css';
 
@@ -19,8 +19,8 @@ const overpassMono = Overpass_Mono({
 export const metadata: Metadata = {
   title: {
     default:
-      'omuk-next-router: a progress bar, router events and typed search params for Next.js',
-    template: '%s: omuk-next-router',
+      '@omuk/next-router: a progress bar, router events and typed search params for Next.js',
+    template: '%s: @omuk/next-router',
   },
   description:
     'A progress bar, router events and typed search params for the Next.js App Router. push waits for the new page and tells you how the move ended.',

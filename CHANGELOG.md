@@ -7,7 +7,7 @@
 - `<ProgressBar />`: a thin bar at the window's top while a page move runs. Put it first in `<body>` of the root layout.
 - `Link`: Next's `Link`, typed by Next's typed routes, which starts the bar. `onRouteChangeStart`,
   `onRouteChangeComplete` and `onRouteChangeError` run for the link's own move.
-- `omuk-next-router/instrumentation`: `onRouterTransitionStart` for the app's `instrumentation-client.ts`. A page that
+- `@omuk/next-router/instrumentation`: `onRouterTransitionStart` for the app's `instrumentation-client.ts`. A page that
   redirects then completes on its target, and moves that Next starts by itself get the bar and the events.
 - `useRouter()`: `push`, `replace` (both give `'completed' | 'cancelled' | 'timedout'`), `back(fallback)`, `refresh`,
   `prefetch`, `setParams` and `events` (`routeChangeStart`, `routeChangeComplete`, `routeChangeError`).

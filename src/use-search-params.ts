@@ -30,7 +30,7 @@ export function useSearchParams(schema?: StandardSchemaV1): unknown {
   const [firstSchema] = useState(schema);
   if (dev && firstSchema !== schema) {
     console.warn(
-      'omuk-next-router: useSearchParams got a new schema. Define the schema outside the component, so it stays the same.',
+      '@omuk/next-router: useSearchParams got a new schema. Define the schema outside the component, so it stays the same.',
     );
   }
   if (dev && schema && !checked.has(schema)) {

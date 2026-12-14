@@ -2,7 +2,7 @@
 // `routerEvents` feeds a small store, and the components read it with
 // useSyncExternalStore. The log keeps every event; a toast shows each one
 // for 3 seconds.
-import { type RouteChange, routerEvents } from 'omuk-next-router';
+import { type RouteChange, routerEvents } from '@omuk/next-router';
 
 export type Entry = { id: number; text: string };
 

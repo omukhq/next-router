@@ -5,7 +5,7 @@ Everything comes from one import:
 ```ts
 import {
   Link, ProgressBar, parseSearchParams, perVisit, useParams, usePathname, useRouter, useSearchParams,
-} from 'omuk-next-router';
+} from '@omuk/next-router';
 ```
 
 ## `<ProgressBar />`
@@ -159,7 +159,7 @@ effect, and the listener never needs a cleanup:
 
 ```tsx
 'use client';
-import { routerEvents } from 'omuk-next-router';
+import { routerEvents } from '@omuk/next-router';
 import { useSyncExternalStore } from 'react';
 
 // Plain code: one listener for the whole tab.
@@ -213,7 +213,7 @@ Or `await router.push()`: it ends at the same moment.
 
 ```ts
 'use client';
-import { routerEvents } from 'omuk-next-router';
+import { routerEvents } from '@omuk/next-router';
 
 routerEvents.on('routeChangeComplete', (url) => analytics.page(url));
 routerEvents.on('routeChangeError', (error, url) => {

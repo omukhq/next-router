@@ -5,7 +5,7 @@ import {
   type MoveResult,
   usePathname,
   useRouter,
-} from 'omuk-next-router';
+} from '@omuk/next-router';
 import { type ReactNode, useState, useSyncExternalStore } from 'react';
 import { STATIONS } from './stations';
 import { readIdle, readTrip, subscribe } from './trip-store';

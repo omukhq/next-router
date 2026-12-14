@@ -41,7 +41,7 @@ function repoRoot() {
     }
   }
   throw new Error(
-    "omuk-next-router site: the repo's docs folder was not found.",
+    "@omuk/next-router site: the repo's docs folder was not found.",
   );
 }
 

@@ -14,7 +14,7 @@ A move is complete when React commits the new page's first frame. Two signals te
   `MessageChannel` messages later, the way React's scheduler queues its work), with no effect of its own.
 - Why it waits: a page that calls `redirect()` after it starts to stream commits its own address first. Next's
   redirect boundary then starts the move to the target from an effect. Next reports that move to
-  `onRouterTransitionStart` (`omuk-next-router/instrumentation`), which keeps the first move pending, so it completes
+  `onRouterTransitionStart` (`@omuk/next-router/instrumentation`), which keeps the first move pending, so it completes
   on the target page with one start and one complete. Without the hook, the redirect counts as two moves.
 - The same hook sees moves that Next starts without the package (its own `Link` or router, a server action's
   redirect): they get the bar and the events too.

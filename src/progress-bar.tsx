@@ -24,7 +24,7 @@ function commitRef(path: string) {
         mounted.add(instance);
         if (mounted.size > 1 && process.env.NODE_ENV !== 'production') {
           console.warn(
-            'omuk-next-router: there is more than one <ProgressBar />. Keep one, first in <body> of the root layout.',
+            '@omuk/next-router: there is more than one <ProgressBar />. Keep one, first in <body> of the root layout.',
           );
         }
         browserMoves()?.committed(path);

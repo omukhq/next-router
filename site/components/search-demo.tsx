@@ -1,6 +1,6 @@
 'use client';
 
-import { usePathname, useRouter, useSearchParams } from 'omuk-next-router';
+import { usePathname, useRouter, useSearchParams } from '@omuk/next-router';
 import { Fragment } from 'react';
 import { z } from 'zod';
 

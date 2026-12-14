@@ -80,7 +80,7 @@ function check<Output>(
   const result = schema['~standard'].validate(value);
   if (result instanceof Promise) {
     throw new TypeError(
-      'omuk-next-router: a search schema must check without a promise (no async rules).',
+      '@omuk/next-router: a search schema must check without a promise (no async rules).',
     );
   }
   return result;
@@ -99,7 +99,7 @@ function badKeys(issues: ReadonlyArray<StandardIssue>): Set<string> {
 
 function emptyError(issues: ReadonlyArray<StandardIssue>) {
   return new TypeError(
-    `omuk-next-router: a search schema must accept an address with no search part ({}). ${issues.map((issue) => issue.message).join(' ')}`,
+    `@omuk/next-router: a search schema must accept an address with no search part ({}). ${issues.map((issue) => issue.message).join(' ')}`,
   );
 }
 

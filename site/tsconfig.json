@@ -19,7 +19,7 @@
       }
     ],
     "paths": {
-      "omuk-next-router": ["../src/index.ts"],
+      "@omuk/next-router": ["../src/index.ts"],
       "@/*": ["./*"]
     }
   },
