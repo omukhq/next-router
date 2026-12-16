@@ -1,9 +1,9 @@
 {
   "name": "@omuk/next-router",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A progress bar, router events and typed search params for the Next.js App Router.",
   "license": "MIT",
-  "homepage": "https://next-router.omuk.dev",
+  "homepage": "https://next-router.omuk.dev/?utm_source=npm",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/omukhq/next-router.git"

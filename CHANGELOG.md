@@ -1,6 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.1] - 2026-12-16
+
+### Changed
+
+- The npm page's homepage link carries `utm_source=npm`, so the site's stats count visits from npm.
+
+## [0.1.0] - 2026-12-14
 
 ### Added
 
